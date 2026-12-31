@@ -1,0 +1,138 @@
+[
+  {
+    "estaci": "B02",
+    "denominaci": "Badalona",
+    "operador": "APPLUS ITV",
+    "adre_a": "Carrer INDÚSTRIA 427-449",
+    "cp": "08918",
+    "codi_municipi": "080155",
+    "tel_atenc_public": "902930200",
+    "lat": "41435358",
+    "long": "2237464",
+    "geocoded_column": {
+      "type": "Point",
+      "coordinates": [
+        2237464,
+        41435358
+      ]
+    },
+    "localitzador_a_google_maps": {
+      "url": "http://maps.google.com/maps?t=k&q=41.435358+2.237464"
+    },
+    "serveis_territorials": "Barcelona",
+    "horari_de_servei": "De dilluns a divendres de 7 a 21h i dissabtes de 8 a 14h. (Els dies: De 14 a 17 abril. 2 maig. 23 juny. Del 4 agost al 12 setembre. 31 octubre. 22, 23, 29 i 30 desembre. : Oberta de 7 a 14h.)",
+    "correu_electr_nic": "www.applusiteuve.com",
+    "web": {
+      "url": "http://www.applusiteuve.com"
+    }
+  },
+  {
+    "estaci": "B03",
+    "denominaci": "Viladecavalls",
+    "operador": "TuV-RHEINLAND",
+    "adre_a": "c. Joan Lluis Vives, s/n, Parcel·la 1, Pol.Ind. \\\\\\\"Can Trias\\\\\\\"",
+    "cp": "08232",
+    "municipi": "Viladecavalls",
+    "codi_municipi": "083008",
+    "tel_atenc_public": "937807555",
+    "lat": "41560908",
+    "long": "1977865",
+    "geocoded_column": {
+      "type": "Point",
+      "coordinates": [
+        1977865,
+        41560908
+      ]
+    },
+    "localitzador_a_google_maps": {
+      "url": "http://maps.google.com/maps?t=k&q=41.560908+1.977865"
+    },
+    "serveis_territorials": "Barcelona",
+    "horari_de_servei": "De dilluns a divendres de 7h a 21h. Dissabte de 8h a 14h",
+    "correu_electr_nic": "b03@certio.com",
+    "web": {
+      "url": "http://www.itv-tuvrheinland.es"
+    }
+  },
+  {
+    "estaci": "B04",
+    "denominaci": "Osona",
+    "operador": "Revisions de Vehicles, S.A.",
+    "adre_a": "Carrer Sant Llorenç Desmunts 22",
+    "cp": "08500",
+    "municipi": "Vic",
+    "codi_municipi": "082981",
+    "tel_atenc_public": "972492912",
+    "lat": "41949148",
+    "long": "2280243",
+    "geocoded_column": {
+      "type": "Point",
+      "coordinates": [
+        2280243,
+        41949148
+      ]
+    },
+    "localitzador_a_google_maps": {
+      "url": "http://maps.google.com/maps?t=k&q=41.949148+2.280243"
+    },
+    "serveis_territorials": "Barcelona",
+    "horari_de_servei": "General 2026: de dilluns a divendres de 7 a 21. Dissabtes de 8 a 14. 2 de Gener de 8 a 18. Juliol: 6:30 a 21:05. Agost: del 3 al 28 de dilluns a divendres de 7 a 15. Des: 21, 22, 23, 28, 29 i 30. 8-18",
+    "correu_electr_nic": "https://www.controlautoitv.com/"
+  },
+  {
+    "estaci": "B05",
+    "denominaci": "Sant Just Desvern",
+    "operador": "APPLUS ITV",
+    "adre_a": "Avinguda DE LA RIERA - POL. IND. NÚM. 1 19-21",
+    "cp": "08960",
+    "municipi": "Sant Just Desvern",
+    "codi_municipi": "082212",
+    "tel_atenc_public": "902930200",
+    "lat": "41384595",
+    "long": "20618",
+    "geocoded_column": {
+      "type": "Point",
+      "coordinates": [
+        20618,
+        41384595
+      ]
+    },
+    "localitzador_a_google_maps": {
+      "url": "http://maps.google.com/maps?t=k&q=41.384595+2.061800"
+    },
+    "serveis_territorials": "Barcelona",
+    "horari_de_servei": "De dilluns a dijous de 7 a 22h, divendres de 7 a 21h i dissabtes de 9 a 14h. (Els dies:De 14 a 17 abril.2 maig.23 juny.De 4 agost al 12 setemb.31 octub.22, 23, 29 i 30 desembre. : Oberta de 7 a  14h)",
+    "correu_electr_nic": "www.applusiteuve.com",
+    "web": {
+      "url": "http://www.applusiteuve.com"
+    }
+  },
+  {
+    "estaci": "B06",
+    "denominaci": "Manresa",
+    "operador": "TuV-RHEINLAND",
+    "adre_a": "c. Esteve Terrades, 2-4: Pol.Ind. \\\\\\\"Bufalvent\\\\\\\"",
+    "cp": "80242",
+    "municipi": "Manresa",
+    "codi_municipi": "081136",
+    "tel_atenc_public": "938745111",
+    "lat": "41714116",
+    "long": "1844852",
+    "geocoded_column": {
+      "type": "Point",
+      "coordinates": [
+        1844852,
+        41714116
+      ]
+    },
+    "localitzador_a_google_maps": {
+      "url": "http://maps.google.com/maps?t=k&q=41.714116+1.844852"
+    },
+    "serveis_territorials": "Barcelona",
+    "horari_de_servei": "De dilluns a divendres de 7h a 21h. Dissabte de 8h a 14h",
+    "correu_electr_nic": "b06@certio.com",
+    "web": {
+      "url": "http://www.itv-tuvrheinland.es"
+    }
+  }
+]
