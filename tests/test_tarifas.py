@@ -4,6 +4,12 @@ from urllib.parse import urlparse
 import pytest
 
 from itv_es.data.tarifas import (
+    CAMPOS_CONTENEDOR,
+    CAMPOS_CONTENEDOR_OBLIGATORIOS,
+    CAMPOS_ENTRADA,
+    CAMPOS_ENTRADA_OBLIGATORIOS,
+    CAMPOS_PRECIOS,
+    CAMPOS_SEGUNDA_INSPECCION,
     COSTES_SEGUNDA_INSPECCION,
     JURISDICCIONES_REGULADAS,
     TIPOS_VEHICULO,
@@ -36,6 +42,72 @@ ESPERADAS = {
 @pytest.fixture(scope="module")
 def tarifas():
     return cargar_tarifas()["tarifas"]
+
+
+def _problemas_de_esquema(etiqueta, datos):
+    """Claves ausentes o inventadas respecto al esquema declarado en el módulo."""
+    problemas = []
+    if not isinstance(datos, dict):
+        return [f"{etiqueta}: se esperaba un objeto JSON"]
+    for campo in CAMPOS_CONTENEDOR_OBLIGATORIOS:
+        if campo not in datos:
+            problemas.append(f"{etiqueta}: falta la clave '{campo}'")
+    for campo in sorted(set(datos) - set(CAMPOS_CONTENEDOR)):
+        problemas.append(f"{etiqueta}: clave inexistente '{campo}'")
+    entradas = datos.get("tarifas") or []
+    for idx, entrada in enumerate(entradas):
+        if not isinstance(entrada, dict):
+            problemas.append(f"{etiqueta} tarifas[{idx}]: se esperaba un objeto JSON")
+            continue
+        nombre = f"{etiqueta} tarifas[{idx}] ({entrada.get('id')})"
+        for campo in CAMPOS_ENTRADA_OBLIGATORIOS:
+            if campo not in entrada:
+                problemas.append(f"{nombre}: falta la clave '{campo}'")
+        for campo in sorted(set(entrada) - set(CAMPOS_ENTRADA)):
+            problemas.append(f"{nombre}: clave inexistente '{campo}'")
+        precios = entrada.get("precios")
+        if isinstance(precios, dict):
+            for campo in CAMPOS_PRECIOS:
+                if campo not in precios:
+                    problemas.append(f"{nombre}.precios: falta la clave '{campo}'")
+            for campo in sorted(set(precios) - set(CAMPOS_PRECIOS)):
+                problemas.append(f"{nombre}.precios: clave inexistente '{campo}'")
+        segunda = entrada.get("segunda_inspeccion")
+        if isinstance(segunda, dict):
+            for campo in CAMPOS_SEGUNDA_INSPECCION:
+                if campo not in segunda:
+                    problemas.append(f"{nombre}.segunda_inspeccion: falta la clave '{campo}'")
+            for campo in sorted(set(segunda) - set(CAMPOS_SEGUNDA_INSPECCION)):
+                problemas.append(f"{nombre}.segunda_inspeccion: clave inexistente '{campo}'")
+    return problemas
+
+
+def test_dataset_usa_el_esquema_declarado():
+    assert _problemas_de_esquema("tarifas.json", cargar_tarifas()) == []
+
+
+def test_la_comprobacion_rechaza_claves_inventadas_y_ausentes(tarifas):
+    bueno = {"tarifas": [dict(tarifas[0])]}
+    assert _problemas_de_esquema("bueno", bueno) == []
+
+    inventado = {"tarifas": [dict(tarifas[0], municipio="Badalona")]}
+    problemas = _problemas_de_esquema("inventado", inventado)
+    assert any("municipio" in p and "inexistente" in p for p in problemas), problemas
+
+    ausente = {"tarifas": [{k: v for k, v in tarifas[0].items() if k != "capturado_en"}]}
+    problemas = _problemas_de_esquema("ausente", ausente)
+    assert any("capturado_en" in p and "falta" in p for p in problemas), problemas
+
+    precios = dict(tarifas[0]["precios"])
+    precios["turismo_hidrogeno"] = 30.0
+    problemas = _problemas_de_esquema("precios", {"tarifas": [{**tarifas[0], "precios": precios}]})
+    assert any("turismo_hidrogeno" in p for p in problemas), problemas
+
+    sin_plazo = {"plazo_dias": 60}
+    problemas = _problemas_de_esquema(
+        "segunda", {"tarifas": [{**tarifas[0], "segunda_inspeccion": sin_plazo}]}
+    )
+    assert any("coste" in p and "falta" in p for p in problemas), problemas
 
 
 def test_dataset_es_valido():
@@ -104,10 +176,9 @@ def test_validar_tarifas_describe_entrada_malformada(tarifas):
             }
         ]
     }
-    # Las claves del fixture son las mismas que las de una ficha real del
-    # dataset: el fixture no inventa campos que el código no lea.
-    assert set(invalida["tarifas"][0]) <= set(tarifas[0])
-    assert set(invalida["tarifas"][0]["precios"]) == set(tarifas[0]["precios"])
+    # Las claves del fixture son las mismas que las del esquema real del
+    # dataset: el fixture no inventa ni omite campos del esquema.
+    assert _problemas_de_esquema("invalida", invalida) == []
     errores = validar_tarifas(invalida)
     assert errores and all(isinstance(error, str) for error in errores)
     texto = " ".join(errores)
