@@ -7,7 +7,8 @@
     "Los precios no incluyen IVA/IGIC (iva_incluido=false) ni la tasa fija DGT de 4,18 € de 2025 por anotación en el Registro de Vehículos (tasa_dgt), que se cobra aparte.",
     "No hay precios null: donde la comunidad no fija tarifa eléctrica distinta se aplica la de turismo de gasolina; donde la fuente publica una tarifa única de ciclomotor/moto se usa para ambos; turismo y furgoneta usan la tarifa de vehículo catalizado (<1600 cc en turismos). Illes Balears usa Mallorca y Extremadura la tarifa de concesión de febrero de 2024.",
     "segunda_inspeccion.plazo_dias es el plazo de gratuidad (o ventana de 60 días cuando solo hay tarifa reducida) según AECA-ITV; coste distingue gratuita de tarifa_reducida.",
-    "vigente_desde es la fecha de publicación del boletín/actualización de la fuente; cuando la fuente solo publica mes y año se usa el día 1 y se marca vigente_desde_precision='mes'."
+    "vigente_desde es la fecha de publicación del boletín/actualización de la fuente; cuando la fuente solo publica mes y año se usa el día 1 y se marca vigente_desde_precision='mes'.",
+    "Madrid y Murcia tienen régimen liberalizado: no hay tarifa única autonómica, por lo que cada tipo de vehículo publica una horquilla orientativa (precio_min/precio_max) sin IVA observada en la publicidad de tarifas de las estaciones (horquilla_orientativa=true) y un aviso_estacion que advierte de que el precio final lo fija cada estación."
   ],
   "tarifas": [
     {
@@ -347,6 +348,50 @@
       "referencia": "BOR Nº 69 (abril 2025), 70% tras 30 días"
     },
     {
+      "id": "madrid",
+      "nombre": "Comunidad de Madrid",
+      "regimen": "liberalizada",
+      "precios": {
+        "turismo_gasolina": {
+          "precio_min": 30.0,
+          "precio_max": 55.0
+        },
+        "turismo_diesel": {
+          "precio_min": 35.0,
+          "precio_max": 65.0
+        },
+        "turismo_electrico": {
+          "precio_min": 25.0,
+          "precio_max": 45.0
+        },
+        "moto": {
+          "precio_min": 18.0,
+          "precio_max": 35.0
+        },
+        "ciclomotor": {
+          "precio_min": 12.0,
+          "precio_max": 22.0
+        },
+        "furgoneta": {
+          "precio_min": 35.0,
+          "precio_max": 65.0
+        }
+      },
+      "horquilla_orientativa": true,
+      "aviso_estacion": "El precio depende de cada estación de ITV: la Comunidad de Madrid tiene el régimen liberalizado y no fija tarifa autonómica, así que la horquilla es solo orientativa y debes consultar la tarifa publicada por la estación.",
+      "iva_incluido": false,
+      "tasa_dgt": 4.18,
+      "segunda_inspeccion": {
+        "plazo_dias": 15,
+        "coste": "tarifa_reducida"
+      },
+      "fuente_url": "https://www.bocm.es/",
+      "vigente_desde": "2025-04-09",
+      "vigente_desde_precision": "dia",
+      "capturado_en": "2026-12-31",
+      "referencia": "Régimen liberalizado; horquilla orientativa contrastada con AECA-ITV (09.04.2025) y publicidad de tarifas de estaciones de Madrid"
+    },
+    {
       "id": "melilla",
       "nombre": "Melilla",
       "regimen": "regulada",
@@ -369,6 +414,50 @@
       "vigente_desde_precision": "mes",
       "capturado_en": "2026-12-31",
       "referencia": "BOME Nº 6250 (febrero 2025)"
+    },
+    {
+      "id": "murcia",
+      "nombre": "Región de Murcia",
+      "regimen": "liberalizada",
+      "precios": {
+        "turismo_gasolina": {
+          "precio_min": 25.0,
+          "precio_max": 48.0
+        },
+        "turismo_diesel": {
+          "precio_min": 30.0,
+          "precio_max": 55.0
+        },
+        "turismo_electrico": {
+          "precio_min": 22.0,
+          "precio_max": 40.0
+        },
+        "moto": {
+          "precio_min": 15.0,
+          "precio_max": 30.0
+        },
+        "ciclomotor": {
+          "precio_min": 10.0,
+          "precio_max": 20.0
+        },
+        "furgoneta": {
+          "precio_min": 30.0,
+          "precio_max": 55.0
+        }
+      },
+      "horquilla_orientativa": true,
+      "aviso_estacion": "El precio depende de cada estación de ITV: la Región de Murcia tiene el régimen liberalizado y no fija tarifa autonómica, así que la horquilla es solo orientativa y debes consultar la tarifa publicada por la estación.",
+      "iva_incluido": false,
+      "tasa_dgt": 4.18,
+      "segunda_inspeccion": {
+        "plazo_dias": 15,
+        "coste": "tarifa_reducida"
+      },
+      "fuente_url": "https://www.borm.es/",
+      "vigente_desde": "2025-04-09",
+      "vigente_desde_precision": "dia",
+      "capturado_en": "2026-12-31",
+      "referencia": "Régimen liberalizado; horquilla orientativa contrastada con AECA-ITV (09.04.2025) y publicidad de tarifas de estaciones de Murcia"
     },
     {
       "id": "navarra",

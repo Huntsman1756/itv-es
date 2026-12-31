@@ -1,0 +1,74 @@
+{
+  "version": "0.1.0",
+  "generado_en": "2026-12-31T00:00:00Z",
+  "tarifas": [
+    {
+      "id": "cataluna",
+      "nombre": "Cataluña",
+      "regimen": "regulada",
+      "precios": {
+        "turismo_gasolina": 30.1,
+        "turismo_diesel": 34.22,
+        "turismo_electrico": 30.1,
+        "moto": 14.14,
+        "ciclomotor": 14.14,
+        "furgoneta": 36.59
+      },
+      "iva_incluido": false,
+      "tasa_dgt": 4.18,
+      "segunda_inspeccion": {
+        "plazo_dias": 15,
+        "coste": "gratuita"
+      },
+      "fuente_url": "https://dogc.gencat.cat/",
+      "vigente_desde": "2010-06-01",
+      "vigente_desde_precision": "mes",
+      "capturado_en": "2026-12-31",
+      "referencia": "DOGC Nº 5660 (junio 2010), 60% tras 15 días"
+    },
+    {
+      "id": "madrid",
+      "nombre": "Comunidad de Madrid",
+      "regimen": "liberalizada",
+      "precios": {
+        "turismo_gasolina": {
+          "precio_min": 30.0,
+          "precio_max": 55.0
+        },
+        "turismo_diesel": {
+          "precio_min": 35.0,
+          "precio_max": 65.0
+        },
+        "turismo_electrico": {
+          "precio_min": 25.0,
+          "precio_max": 45.0
+        },
+        "moto": {
+          "precio_min": 18.0,
+          "precio_max": 35.0
+        },
+        "ciclomotor": {
+          "precio_min": 12.0,
+          "precio_max": 22.0
+        },
+        "furgoneta": {
+          "precio_min": 35.0,
+          "precio_max": 65.0
+        }
+      },
+      "horquilla_orientativa": true,
+      "aviso_estacion": "El precio depende de cada estación de ITV: la Comunidad de Madrid tiene el régimen liberalizado y no fija tarifa autonómica, así que la horquilla es solo orientativa y debes consultar la tarifa publicada por la estación.",
+      "iva_incluido": false,
+      "tasa_dgt": 4.18,
+      "segunda_inspeccion": {
+        "plazo_dias": 15,
+        "coste": "tarifa_reducida"
+      },
+      "fuente_url": "https://www.bocm.es/",
+      "vigente_desde": "2025-04-09",
+      "vigente_desde_precision": "dia",
+      "capturado_en": "2026-12-31",
+      "referencia": "Régimen liberalizado; horquilla orientativa contrastada con AECA-ITV (09.04.2025) y publicidad de tarifas de estaciones de Madrid"
+    }
+  ]
+}
