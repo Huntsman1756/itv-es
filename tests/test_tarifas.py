@@ -1,16 +1,21 @@
+import json
 from datetime import date
+from pathlib import Path
 from urllib.parse import urlparse
 
 import pytest
 
+from itv_es.cli import main
 from itv_es.data.tarifas import (
     CAMPOS_CONTENEDOR,
     CAMPOS_CONTENEDOR_OBLIGATORIOS,
     CAMPOS_ENTRADA,
     CAMPOS_ENTRADA_OBLIGATORIOS,
+    CAMPOS_PRECIO_HORQUILLA,
     CAMPOS_PRECIOS,
     CAMPOS_SEGUNDA_INSPECCION,
     COSTES_SEGUNDA_INSPECCION,
+    JURISDICCIONES_LIBERALIZADAS,
     JURISDICCIONES_REGULADAS,
     TIPOS_VEHICULO,
     TarifaInvalidaError,
@@ -18,7 +23,9 @@ from itv_es.data.tarifas import (
     validar_tarifas,
 )
 
-ESPERADAS = {
+FIXTURE_CLI = Path(__file__).parent / "fixtures" / "tarifas" / "tarifas.json"
+
+ESPERADAS_REGULADAS = {
     "andalucia",
     "aragon",
     "asturias",
@@ -37,6 +44,9 @@ ESPERADAS = {
     "navarra",
     "pais-vasco",
 }
+ESPERADAS_LIBERALIZADAS = {"madrid", "murcia"}
+ESPERADAS = ESPERADAS_REGULADAS | ESPERADAS_LIBERALIZADAS
+LIBERALIZADAS = ("madrid", "murcia")
 
 
 @pytest.fixture(scope="module")
@@ -72,6 +82,26 @@ def _problemas_de_esquema(etiqueta, datos):
                     problemas.append(f"{nombre}.precios: falta la clave '{campo}'")
             for campo in sorted(set(precios) - set(CAMPOS_PRECIOS)):
                 problemas.append(f"{nombre}.precios: clave inexistente '{campo}'")
+            if entrada.get("regimen") == "liberalizada":
+                for tipo in CAMPOS_PRECIOS:
+                    valor = precios.get(tipo)
+                    if not isinstance(valor, dict):
+                        continue
+                    for campo in CAMPOS_PRECIO_HORQUILLA:
+                        if campo not in valor:
+                            problemas.append(
+                                f"{nombre}.precios.{tipo}: falta la clave '{campo}'"
+                            )
+                    for campo in sorted(set(valor) - set(CAMPOS_PRECIO_HORQUILLA)):
+                        problemas.append(
+                            f"{nombre}.precios.{tipo}: clave inexistente '{campo}'"
+                        )
+            else:
+                for tipo in CAMPOS_PRECIOS:
+                    if isinstance(precios.get(tipo), dict):
+                        problemas.append(
+                            f"{nombre}.precios.{tipo}: régimen regulada no admite horquilla"
+                        )
         segunda = entrada.get("segunda_inspeccion")
         if isinstance(segunda, dict):
             for campo in CAMPOS_SEGUNDA_INSPECCION:
@@ -114,22 +144,86 @@ def test_dataset_es_valido():
     assert validar_tarifas(cargar_tarifas()) == []
 
 
-def test_17_jurisdicciones_reguladas(tarifas):
-    assert len(ESPERADAS) == 17
-    assert set(JURISDICCIONES_REGULADAS) == ESPERADAS
-    assert len(tarifas) == 17
+def test_19_jurisdicciones_reguladas_y_liberalizadas(tarifas):
+    assert len(ESPERADAS) == 19
+    assert set(JURISDICCIONES_REGULADAS) == ESPERADAS_REGULADAS
+    assert set(JURISDICCIONES_LIBERALIZADAS) == ESPERADAS_LIBERALIZADAS
+    assert len(tarifas) == 19
     assert {entrada["id"] for entrada in tarifas} == ESPERADAS
-    assert all(entrada["regimen"] == "regulada" for entrada in tarifas)
+    por_id = {entrada["id"]: entrada for entrada in tarifas}
+    for identificador in LIBERALIZADAS:
+        assert por_id[identificador]["regimen"] == "liberalizada"
+    for identificador in ESPERADAS_REGULADAS:
+        assert por_id[identificador]["regimen"] == "regulada"
+
+
+def test_liberalizadas_usan_horquilla_y_aviso(tarifas):
+    por_id = {entrada["id"]: entrada for entrada in tarifas}
+    for identificador in LIBERALIZADAS:
+        entrada = por_id[identificador]
+        assert entrada["regimen"] == "liberalizada"
+        assert entrada["horquilla_orientativa"] is True
+        assert isinstance(entrada["aviso_estacion"], str)
+        assert entrada["aviso_estacion"].strip() != ""
+        assert "estaci" in entrada["aviso_estacion"].lower()
+        assert entrada["fuente_url"].startswith("https://")
+        date.fromisoformat(entrada["vigente_desde"])
+        date.fromisoformat(entrada["capturado_en"])
+        for tipo in TIPOS_VEHICULO:
+            valor = entrada["precios"][tipo]
+            assert set(valor) == set(CAMPOS_PRECIO_HORQUILLA), (identificador, tipo)
+            assert isinstance(valor["precio_min"], (int, float))
+            assert isinstance(valor["precio_max"], (int, float))
+            assert 0 < valor["precio_min"] <= valor["precio_max"]
+    for entrada in tarifas:
+        if entrada["regimen"] != "liberalizada":
+            continue
+        for tipo in TIPOS_VEHICULO:
+            assert isinstance(entrada["precios"][tipo], dict)
+    for entrada in tarifas:
+        if entrada["regimen"] == "liberalizada":
+            continue
+        for tipo in TIPOS_VEHICULO:
+            assert not isinstance(entrada["precios"][tipo], dict)
+
+
+def test_validador_rechaza_regimen_con_precios_incompatibles(tarifas):
+    por_id = {entrada["id"]: entrada for entrada in tarifas}
+    liberalizada_con_precio_unico = {
+        "tarifas": [
+            {
+                **por_id["madrid"],
+                "precios": {tipo: 30.0 for tipo in TIPOS_VEHICULO},
+            }
+        ]
+    }
+    errores = validar_tarifas(liberalizada_con_precio_unico)
+    assert any("liberalizada" in e and "precio_min" in e for e in errores), errores
+
+    regulada_con_horquilla = {
+        "tarifas": [
+            {
+                **por_id["cataluna"],
+                "precios": {
+                    tipo: {"precio_min": 20.0, "precio_max": 30.0}
+                    for tipo in TIPOS_VEHICULO
+                },
+            }
+        ]
+    }
+    errores = validar_tarifas(regulada_con_horquilla)
+    assert any("regulada" in e and "horquilla" in e for e in errores), errores
 
 
 def test_precios_por_tipo_vehiculo(tarifas):
     for entrada in tarifas:
         precios = entrada["precios"]
         assert set(precios) == set(TIPOS_VEHICULO)
-        for tipo in TIPOS_VEHICULO:
-            valor = precios[tipo]
-            assert isinstance(valor, (int, float)) and not isinstance(valor, bool)
-            assert valor > 0, f"{entrada['id']}:{tipo}={valor!r}"
+        if entrada["regimen"] == "regulada":
+            for tipo in TIPOS_VEHICULO:
+                valor = precios[tipo]
+                assert isinstance(valor, (int, float)) and not isinstance(valor, bool)
+                assert valor > 0, f"{entrada['id']}:{tipo}={valor!r}"
         iva = entrada["iva_incluido"]
         assert isinstance(iva, bool)
         tasa = entrada["tasa_dgt"]
@@ -191,6 +285,43 @@ def test_validar_tarifas_describe_entrada_malformada(tarifas):
         "capturado_en",
     ):
         assert campo in texto, errores
+
+
+def test_cli_tarifas_extremo_a_extremo(capsys):
+    assert FIXTURE_CLI.is_file()
+    assert main(["tarifas", "cataluna", "--datos", str(FIXTURE_CLI)]) == 0
+    salida_regulada = capsys.readouterr().out
+    datos_regulada = json.loads(salida_regulada)
+    assert "Cataluña" in salida_regulada
+    assert datos_regulada["regimen"] == "regulada"
+    assert isinstance(datos_regulada["precios"]["turismo_gasolina"], (int, float))
+    assert datos_regulada["segunda_inspeccion"]["plazo_dias"] > 0
+    assert datos_regulada["fuente_url"] in salida_regulada
+    assert datos_regulada["fuente_url"].startswith("https://")
+
+    assert main(["tarifas", "madrid", "--datos", str(FIXTURE_CLI)]) == 0
+    salida_liberalizada = capsys.readouterr().out
+    datos_liberalizada = json.loads(salida_liberalizada)
+    assert "Comunidad de Madrid" in salida_liberalizada
+    assert datos_liberalizada["regimen"] == "liberalizada"
+    assert "precio_min" in salida_liberalizada
+    assert "precio_max" in salida_liberalizada
+    assert datos_liberalizada["horquilla_orientativa"] is True
+    assert datos_liberalizada["aviso_estacion"] in salida_liberalizada
+    assert "estaci" in datos_liberalizada["aviso_estacion"].lower()
+    assert datos_liberalizada["fuente_url"] in salida_liberalizada
+
+    assert main(["tarifas", "comunidad-inexistente", "--datos", str(FIXTURE_CLI)]) == 1
+    assert capsys.readouterr().err
+
+
+def test_cli_tarifas_lee_el_dataset_del_paquete(capsys):
+    assert main(["tarifas", "murcia"]) == 0
+    salida = capsys.readouterr().out
+    datos = json.loads(salida)
+    assert datos["id"] == "murcia"
+    assert datos["regimen"] == "liberalizada"
+    assert datos["fuente_url"].startswith("https://")
 
 
 def test_cargar_tarifas_falla_si_el_dataset_es_invalido(tmp_path):

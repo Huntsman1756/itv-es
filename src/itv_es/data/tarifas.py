@@ -71,8 +71,12 @@ CAMPOS_ENTRADA = (
     "nombre",
     "vigente_desde_precision",
     "referencia",
+    "horquilla_orientativa",
+    "aviso_estacion",
 )
 CAMPOS_PRECIOS = TIPOS_VEHICULO
+# En régimen liberalizado cada tipo de vehículo es una horquilla orientativa.
+CAMPOS_PRECIO_HORQUILLA = ("precio_min", "precio_max")
 CAMPOS_SEGUNDA_INSPECCION = ("plazo_dias", "coste")
 
 # Jurisdicciones de régimen regulado (parte 1 del dataset: sin Madrid ni Murcia).
@@ -96,6 +100,12 @@ JURISDICCIONES_REGULADAS = (
     "pais-vasco",
 )
 
+# Jurisdicciones de régimen liberalizado (parte 2 del dataset).
+JURISDICCIONES_LIBERALIZADAS = (
+    "madrid",
+    "murcia",
+)
+
 
 class TarifaInvalidaError(ValueError):
     """El dataset de tarifas no cumple el esquema esperado."""
@@ -115,7 +125,7 @@ def _validar_fecha(valor: Any, campo: str, etiqueta: str) -> list[str]:
     return []
 
 
-def _validar_precios(precios: Any, etiqueta: str) -> list[str]:
+def _validar_precios(precios: Any, regimen: Any, etiqueta: str) -> list[str]:
     if not isinstance(precios, dict):
         return [f"{etiqueta}: 'precios' debe ser un objeto JSON con los tipos de vehículo"]
     errores: list[str] = []
@@ -124,6 +134,42 @@ def _validar_precios(precios: Any, etiqueta: str) -> list[str]:
             errores.append(f"{etiqueta}: falta el precio '{tipo}'")
             continue
         valor = precios[tipo]
+        if regimen == "liberalizada":
+            if not isinstance(valor, dict):
+                errores.append(
+                    f"{etiqueta}: precio '{tipo}' en régimen liberalizada debe ser una "
+                    f"horquilla con precio_min y precio_max, no un precio único: {valor!r}"
+                )
+                continue
+            if set(valor) != set(CAMPOS_PRECIO_HORQUILLA):
+                errores.append(
+                    f"{etiqueta}: precio '{tipo}' debe tener exactamente "
+                    f"{sorted(CAMPOS_PRECIO_HORQUILLA)}: {sorted(valor)}"
+                )
+                continue
+            minimo, maximo = valor["precio_min"], valor["precio_max"]
+            if (
+                not _es_numero(minimo)
+                or minimo < 0
+                or not _es_numero(maximo)
+                or maximo < 0
+            ):
+                errores.append(
+                    f"{etiqueta}: precio '{tipo}' debe tener precio_min y precio_max "
+                    f"numéricos >= 0: {valor!r}"
+                )
+            elif minimo > maximo:
+                errores.append(
+                    f"{etiqueta}: precio '{tipo}' tiene precio_min ({minimo}) mayor "
+                    f"que precio_max ({maximo})"
+                )
+            continue
+        if isinstance(valor, dict):
+            errores.append(
+                f"{etiqueta}: precio '{tipo}' en régimen regulada debe ser un precio "
+                f"único, no una horquilla: {valor!r}"
+            )
+            continue
         if valor is None:
             continue
         if not _es_numero(valor) or valor < 0:
@@ -158,12 +204,33 @@ def _validar_entrada(entrada: Any, idx: int) -> list[str]:
     errores: list[str] = []
     if not isinstance(entrada.get("id"), str) or not entrada["id"].strip():
         errores.append(f"{etiqueta}: falta el identificador 'id'")
-    if entrada.get("regimen") not in REGIMENES:
+    regimen = entrada.get("regimen")
+    if regimen not in REGIMENES:
         errores.append(
             f"{etiqueta}: 'regimen' debe estar en {sorted(REGIMENES)}: "
             f"{entrada.get('regimen')!r}"
         )
-    errores.extend(_validar_precios(entrada.get("precios"), etiqueta))
+    errores.extend(_validar_precios(entrada.get("precios"), regimen, etiqueta))
+    if regimen == "liberalizada":
+        if entrada.get("horquilla_orientativa") is not True:
+            errores.append(
+                f"{etiqueta}: en régimen liberalizada 'horquilla_orientativa' debe ser true"
+            )
+        aviso = entrada.get("aviso_estacion")
+        if not isinstance(aviso, str) or not aviso.strip():
+            errores.append(
+                f"{etiqueta}: en régimen liberalizada 'aviso_estacion' debe ser "
+                "un texto no vacío"
+            )
+    else:
+        if entrada.get("horquilla_orientativa") not in (None, False):
+            errores.append(
+                f"{etiqueta}: en régimen regulada no se admite 'horquilla_orientativa'"
+            )
+        if entrada.get("aviso_estacion") is not None:
+            errores.append(
+                f"{etiqueta}: en régimen regulada no se admite 'aviso_estacion'"
+            )
 
     iva = entrada.get("iva_incluido", "falta")
     if not isinstance(iva, bool):

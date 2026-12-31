@@ -125,7 +125,7 @@ def test_registro_normalizado_con_procedencia():
 
 
 def test_fixtures_usan_los_campos_reales_de_la_fuente():
-    rutas = sorted(FIXTURES.parent.rglob("*.json"))
+    rutas = sorted(FIXTURES.rglob("*.json"))
     assert FIXTURE in rutas and CORRUPTO in rutas
     for ruta in rutas:
         if ruta in FIXTURES_INVALIDOS_A_PROPOSITO:
