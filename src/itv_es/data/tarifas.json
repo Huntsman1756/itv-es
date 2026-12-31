@@ -1,0 +1,422 @@
+{
+  "version": "0.1.0",
+  "generado_en": "2026-12-31T00:00:00Z",
+  "fuente_contraste_url": "https://www.aeca-itv.com/wp-content/uploads/2025/03/Tarifas-ITV_09.04.25.pdf",
+  "notas": [
+    "Importes contrastados con el cuadro de tarifas de ITV por comunidades de AECA-ITV (09.04.2025) y la disposición/boletín oficial citado en 'referencia' de cada entrada.",
+    "Los precios no incluyen IVA/IGIC (iva_incluido=false) ni la tasa fija DGT de 4,18 € de 2025 por anotación en el Registro de Vehículos (tasa_dgt), que se cobra aparte.",
+    "No hay precios null: donde la comunidad no fija tarifa eléctrica distinta se aplica la de turismo de gasolina; donde la fuente publica una tarifa única de ciclomotor/moto se usa para ambos; turismo y furgoneta usan la tarifa de vehículo catalizado (<1600 cc en turismos). Illes Balears usa Mallorca y Extremadura la tarifa de concesión de febrero de 2024.",
+    "segunda_inspeccion.plazo_dias es el plazo de gratuidad (o ventana de 60 días cuando solo hay tarifa reducida) según AECA-ITV; coste distingue gratuita de tarifa_reducida.",
+    "vigente_desde es la fecha de publicación del boletín/actualización de la fuente; cuando la fuente solo publica mes y año se usa el día 1 y se marca vigente_desde_precision='mes'."
+  ],
+  "tarifas": [
+    {
+      "id": "andalucia",
+      "nombre": "Andalucía",
+      "regimen": "regulada",
+      "precios": {
+        "turismo_gasolina": 24.05,
+        "turismo_diesel": 28.27,
+        "turismo_electrico": 20.6,
+        "moto": 23.89,
+        "ciclomotor": 14.31,
+        "furgoneta": 26.12
+      },
+      "iva_incluido": false,
+      "tasa_dgt": 4.18,
+      "segunda_inspeccion": {
+        "plazo_dias": 60,
+        "coste": "gratuita"
+      },
+      "fuente_url": "https://www.juntadeandalucia.es/boja/2016/246/",
+      "vigente_desde": "2016-12-20",
+      "vigente_desde_precision": "dia",
+      "capturado_en": "2026-12-31",
+      "referencia": "BOJA Nº 246 (2016-12-20)"
+    },
+    {
+      "id": "aragon",
+      "nombre": "Aragón",
+      "regimen": "regulada",
+      "precios": {
+        "turismo_gasolina": 36.38,
+        "turismo_diesel": 45.35,
+        "turismo_electrico": 32.05,
+        "moto": 18.16,
+        "ciclomotor": 18.16,
+        "furgoneta": 36.38
+      },
+      "iva_incluido": false,
+      "tasa_dgt": 4.18,
+      "segunda_inspeccion": {
+        "plazo_dias": 60,
+        "coste": "gratuita"
+      },
+      "fuente_url": "https://www.aragon.es/",
+      "vigente_desde": "2024-12-30",
+      "vigente_desde_precision": "dia",
+      "capturado_en": "2026-12-31",
+      "referencia": "BOA Nº 248 (diciembre 2024)"
+    },
+    {
+      "id": "asturias",
+      "nombre": "Asturias",
+      "regimen": "regulada",
+      "precios": {
+        "turismo_gasolina": 32.27,
+        "turismo_diesel": 32.27,
+        "turismo_electrico": 32.27,
+        "moto": 27.66,
+        "ciclomotor": 22.26,
+        "furgoneta": 39.55
+      },
+      "iva_incluido": false,
+      "tasa_dgt": 4.18,
+      "segunda_inspeccion": {
+        "plazo_dias": 21,
+        "coste": "gratuita"
+      },
+      "fuente_url": "https://sede.asturias.es/bopa",
+      "vigente_desde": "2024-12-20",
+      "vigente_desde_precision": "dia",
+      "capturado_en": "2026-12-31",
+      "referencia": "BOPA Nº 246 (2024-12-20)"
+    },
+    {
+      "id": "canarias",
+      "nombre": "Canarias",
+      "regimen": "regulada",
+      "precios": {
+        "turismo_gasolina": 35.41,
+        "turismo_diesel": 44.17,
+        "turismo_electrico": 35.41,
+        "moto": 15.26,
+        "ciclomotor": 15.26,
+        "furgoneta": 41.39
+      },
+      "iva_incluido": false,
+      "tasa_dgt": 4.18,
+      "segunda_inspeccion": {
+        "plazo_dias": 60,
+        "coste": "tarifa_reducida"
+      },
+      "fuente_url": "https://www.gobiernodecanarias.org/boc/2025/019/",
+      "vigente_desde": "2025-01-29",
+      "vigente_desde_precision": "dia",
+      "capturado_en": "2026-12-31",
+      "referencia": "BOC Nº 19 (2025-01-29), 50% hasta 60 días"
+    },
+    {
+      "id": "cantabria",
+      "nombre": "Cantabria",
+      "regimen": "regulada",
+      "precios": {
+        "turismo_gasolina": 40.88,
+        "turismo_diesel": 46.27,
+        "turismo_electrico": 40.88,
+        "moto": 20.52,
+        "ciclomotor": 20.52,
+        "furgoneta": 40.88
+      },
+      "iva_incluido": false,
+      "tasa_dgt": 4.18,
+      "segunda_inspeccion": {
+        "plazo_dias": 15,
+        "coste": "gratuita"
+      },
+      "fuente_url": "https://boc.cantabria.es/",
+      "vigente_desde": "2024-12-30",
+      "vigente_desde_precision": "dia",
+      "capturado_en": "2026-12-31",
+      "referencia": "BOC Nº 251 (diciembre 2024), 70% tras 15 días"
+    },
+    {
+      "id": "castilla-la-mancha",
+      "nombre": "Castilla-La Mancha",
+      "regimen": "regulada",
+      "precios": {
+        "turismo_gasolina": 31.51,
+        "turismo_diesel": 41.72,
+        "turismo_electrico": 31.51,
+        "moto": 14.5,
+        "ciclomotor": 14.5,
+        "furgoneta": 31.51
+      },
+      "iva_incluido": false,
+      "tasa_dgt": 4.18,
+      "segunda_inspeccion": {
+        "plazo_dias": 60,
+        "coste": "gratuita"
+      },
+      "fuente_url": "https://docm.castillalamancha.es/",
+      "vigente_desde": "2024-12-30",
+      "vigente_desde_precision": "dia",
+      "capturado_en": "2026-12-31",
+      "referencia": "DOCM Nº 251 (2024-12-30)"
+    },
+    {
+      "id": "castilla-y-leon",
+      "nombre": "Castilla y León",
+      "regimen": "regulada",
+      "precios": {
+        "turismo_gasolina": 37.71,
+        "turismo_diesel": 45.2,
+        "turismo_electrico": 30.05,
+        "moto": 15.13,
+        "ciclomotor": 15.13,
+        "furgoneta": 37.71
+      },
+      "iva_incluido": false,
+      "tasa_dgt": 4.18,
+      "segunda_inspeccion": {
+        "plazo_dias": 30,
+        "coste": "gratuita"
+      },
+      "fuente_url": "https://bocyl.jcyl.es/",
+      "vigente_desde": "2024-12-31",
+      "vigente_desde_precision": "dia",
+      "capturado_en": "2026-12-31",
+      "referencia": "BOCYL Nº 252 (diciembre 2024)"
+    },
+    {
+      "id": "cataluna",
+      "nombre": "Cataluña",
+      "regimen": "regulada",
+      "precios": {
+        "turismo_gasolina": 30.1,
+        "turismo_diesel": 34.22,
+        "turismo_electrico": 30.1,
+        "moto": 14.14,
+        "ciclomotor": 14.14,
+        "furgoneta": 36.59
+      },
+      "iva_incluido": false,
+      "tasa_dgt": 4.18,
+      "segunda_inspeccion": {
+        "plazo_dias": 15,
+        "coste": "gratuita"
+      },
+      "fuente_url": "https://dogc.gencat.cat/",
+      "vigente_desde": "2010-06-01",
+      "vigente_desde_precision": "mes",
+      "capturado_en": "2026-12-31",
+      "referencia": "DOGC Nº 5660 (junio 2010), 60% tras 15 días"
+    },
+    {
+      "id": "ceuta",
+      "nombre": "Ceuta",
+      "regimen": "regulada",
+      "precios": {
+        "turismo_gasolina": 46.0,
+        "turismo_diesel": 54.57,
+        "turismo_electrico": 46.0,
+        "moto": 24.26,
+        "ciclomotor": 24.26,
+        "furgoneta": 46.0
+      },
+      "iva_incluido": false,
+      "tasa_dgt": 4.18,
+      "segunda_inspeccion": {
+        "plazo_dias": 60,
+        "coste": "tarifa_reducida"
+      },
+      "fuente_url": "https://www.ceuta.es/",
+      "vigente_desde": "2023-01-01",
+      "vigente_desde_precision": "mes",
+      "capturado_en": "2026-12-31",
+      "referencia": "BOCCE Nº 6271 (enero 2023), 70% hasta 60 días"
+    },
+    {
+      "id": "comunitat-valenciana",
+      "nombre": "Comunitat Valenciana",
+      "regimen": "regulada",
+      "precios": {
+        "turismo_gasolina": 30.82,
+        "turismo_diesel": 42.95,
+        "turismo_electrico": 25.05,
+        "moto": 18.11,
+        "ciclomotor": 18.11,
+        "furgoneta": 30.82
+      },
+      "iva_incluido": false,
+      "tasa_dgt": 4.18,
+      "segunda_inspeccion": {
+        "plazo_dias": 60,
+        "coste": "tarifa_reducida"
+      },
+      "fuente_url": "https://dogv.gva.es/",
+      "vigente_desde": "2022-03-22",
+      "vigente_desde_precision": "dia",
+      "capturado_en": "2026-12-31",
+      "referencia": "BOE Nº 70 (2022-03-22), Auto TSJ Valencia 9.01.2020; 2ª inspección hasta 60 días 6,98 €"
+    },
+    {
+      "id": "extremadura",
+      "nombre": "Extremadura",
+      "regimen": "regulada",
+      "precios": {
+        "turismo_gasolina": 32.08,
+        "turismo_diesel": 32.08,
+        "turismo_electrico": 32.08,
+        "moto": 22.99,
+        "ciclomotor": 22.99,
+        "furgoneta": 32.08
+      },
+      "iva_incluido": false,
+      "tasa_dgt": 4.18,
+      "segunda_inspeccion": {
+        "plazo_dias": 60,
+        "coste": "gratuita"
+      },
+      "fuente_url": "https://doe.juntaex.es/",
+      "vigente_desde": "2024-02-01",
+      "vigente_desde_precision": "mes",
+      "capturado_en": "2026-12-31",
+      "referencia": "Publicación G. ITEVEBASA (febrero 2024); DOE Nº 17 (enero 2022)"
+    },
+    {
+      "id": "galicia",
+      "nombre": "Galicia",
+      "regimen": "regulada",
+      "precios": {
+        "turismo_gasolina": 31.94,
+        "turismo_diesel": 38.84,
+        "turismo_electrico": 31.94,
+        "moto": 18.08,
+        "ciclomotor": 18.08,
+        "furgoneta": 31.94
+      },
+      "iva_incluido": false,
+      "tasa_dgt": 4.18,
+      "segunda_inspeccion": {
+        "plazo_dias": 60,
+        "coste": "gratuita"
+      },
+      "fuente_url": "https://www.xunta.gal/dog/",
+      "vigente_desde": "2025-02-01",
+      "vigente_desde_precision": "mes",
+      "capturado_en": "2026-12-31",
+      "referencia": "DOG (febrero 2025)"
+    },
+    {
+      "id": "illes-balears",
+      "nombre": "Illes Balears",
+      "regimen": "regulada",
+      "precios": {
+        "turismo_gasolina": 17.01,
+        "turismo_diesel": 30.92,
+        "turismo_electrico": 17.01,
+        "moto": 10.21,
+        "ciclomotor": 10.21,
+        "furgoneta": 22.57
+      },
+      "iva_incluido": false,
+      "tasa_dgt": 4.18,
+      "segunda_inspeccion": {
+        "plazo_dias": 7,
+        "coste": "gratuita"
+      },
+      "fuente_url": "https://www.caib.es/eboibfront/es/2020/11147/",
+      "vigente_desde": "2020-04-04",
+      "vigente_desde_precision": "dia",
+      "capturado_en": "2026-12-31",
+      "referencia": "BOIB Nº 52 (2020-04-04), tarifas de Mallorca; 30% tras 7 días"
+    },
+    {
+      "id": "la-rioja",
+      "nombre": "La Rioja",
+      "regimen": "regulada",
+      "precios": {
+        "turismo_gasolina": 31.09,
+        "turismo_diesel": 35.89,
+        "turismo_electrico": 31.09,
+        "moto": 18.28,
+        "ciclomotor": 18.28,
+        "furgoneta": 35.67
+      },
+      "iva_incluido": false,
+      "tasa_dgt": 4.18,
+      "segunda_inspeccion": {
+        "plazo_dias": 30,
+        "coste": "gratuita"
+      },
+      "fuente_url": "https://www.larioja.org/bor/es",
+      "vigente_desde": "2025-04-09",
+      "vigente_desde_precision": "dia",
+      "capturado_en": "2026-12-31",
+      "referencia": "BOR Nº 69 (abril 2025), 70% tras 30 días"
+    },
+    {
+      "id": "melilla",
+      "nombre": "Melilla",
+      "regimen": "regulada",
+      "precios": {
+        "turismo_gasolina": 36.29,
+        "turismo_diesel": 36.29,
+        "turismo_electrico": 36.29,
+        "moto": 14.01,
+        "ciclomotor": 14.01,
+        "furgoneta": 40.34
+      },
+      "iva_incluido": false,
+      "tasa_dgt": 4.18,
+      "segunda_inspeccion": {
+        "plazo_dias": 60,
+        "coste": "gratuita"
+      },
+      "fuente_url": "https://www.melilla.es/",
+      "vigente_desde": "2025-02-01",
+      "vigente_desde_precision": "mes",
+      "capturado_en": "2026-12-31",
+      "referencia": "BOME Nº 6250 (febrero 2025)"
+    },
+    {
+      "id": "navarra",
+      "nombre": "Navarra",
+      "regimen": "regulada",
+      "precios": {
+        "turismo_gasolina": 36.35,
+        "turismo_diesel": 40.53,
+        "turismo_electrico": 35.15,
+        "moto": 22.04,
+        "ciclomotor": 22.04,
+        "furgoneta": 45.27
+      },
+      "iva_incluido": false,
+      "tasa_dgt": 4.18,
+      "segunda_inspeccion": {
+        "plazo_dias": 60,
+        "coste": "gratuita"
+      },
+      "fuente_url": "https://bon.navarra.es/",
+      "vigente_desde": "2022-10-01",
+      "vigente_desde_precision": "mes",
+      "capturado_en": "2026-12-31",
+      "referencia": "BON Nº 7 (enero 2021), actualizaciones octubre 2021 y octubre 2022 (IPC)"
+    },
+    {
+      "id": "pais-vasco",
+      "nombre": "País Vasco",
+      "regimen": "regulada",
+      "precios": {
+        "turismo_gasolina": 44.32,
+        "turismo_diesel": 46.29,
+        "turismo_electrico": 42.55,
+        "moto": 24.24,
+        "ciclomotor": 24.24,
+        "furgoneta": 44.32
+      },
+      "iva_incluido": false,
+      "tasa_dgt": 4.18,
+      "segunda_inspeccion": {
+        "plazo_dias": 30,
+        "coste": "gratuita"
+      },
+      "fuente_url": "https://www.euskadi.eus/bopv2/",
+      "vigente_desde": "2024-12-01",
+      "vigente_desde_precision": "mes",
+      "capturado_en": "2026-12-31",
+      "referencia": "BOPV Nº 243 (diciembre 2024), 100% tras 30 días"
+    }
+  ]
+}

@@ -1,0 +1,190 @@
+"""Carga y validación del dataset de tarifas ITV por jurisdicción.
+
+Cubre las 17 jurisdicciones de régimen ``"regulada"`` inventariadas en
+``docs/autopilot/fuentes.md`` (las 15 CCAA sin Madrid ni Murcia, más Ceuta y
+Melilla). Los importes están contrastados con el cuadro de tarifas de ITV por
+comunidades de AECA-ITV (09.04.2025) y con el boletín o portal oficial citado
+en ``fuente_url``/``referencia`` de cada entrada.
+
+Los precios son importes sin IVA/IGIC (``iva_incluido: false``) y sin la tasa
+fija de la DGT (``tasa_dgt: 4.18``, 2025), que se cobra aparte. No se dejan
+precios ``null``: donde la comunidad no fija tarifa eléctrica distinta se usa
+la de turismo de gasolina; donde la fuente publica una tarifa única de
+ciclomotor/moto se usa para ambos; turismo y furgoneta usan la tarifa de
+vehículo catalizado. Illes Balears usa Mallorca y Extremadura la tarifa de
+concesión publicada en febrero de 2024.
+
+``segunda_inspeccion.plazo_dias`` es el plazo de gratuidad de la 2ª inspección
+(y la ventana de 60 días cuando solo hay tarifa reducida) y ``coste`` solo
+admite valores reales del conjunto permitido.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import date
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+RUTA_TARIFAS = Path(__file__).with_name("tarifas.json")
+
+REGIMENES = frozenset({"regulada", "liberalizada"})
+
+TIPOS_VEHICULO = (
+    "turismo_gasolina",
+    "turismo_diesel",
+    "turismo_electrico",
+    "moto",
+    "ciclomotor",
+    "furgoneta",
+)
+
+COSTES_SEGUNDA_INSPECCION = frozenset(
+    {"gratuita", "tarifa_reducida", "tarifa_completa"}
+)
+
+# Jurisdicciones de régimen regulado (parte 1 del dataset: sin Madrid ni Murcia).
+JURISDICCIONES_REGULADAS = (
+    "andalucia",
+    "aragon",
+    "asturias",
+    "canarias",
+    "cantabria",
+    "castilla-la-mancha",
+    "castilla-y-leon",
+    "cataluna",
+    "ceuta",
+    "comunitat-valenciana",
+    "extremadura",
+    "galicia",
+    "illes-balears",
+    "la-rioja",
+    "melilla",
+    "navarra",
+    "pais-vasco",
+)
+
+
+class TarifaInvalidaError(ValueError):
+    """El dataset de tarifas no cumple el esquema esperado."""
+
+
+def _es_numero(valor: Any) -> bool:
+    return isinstance(valor, (int, float)) and not isinstance(valor, bool)
+
+
+def _validar_fecha(valor: Any, campo: str, etiqueta: str) -> list[str]:
+    if not isinstance(valor, str):
+        return [f"{etiqueta}: '{campo}' debe ser una fecha ISO (YYYY-MM-DD), no {valor!r}"]
+    try:
+        date.fromisoformat(valor)
+    except ValueError:
+        return [f"{etiqueta}: '{campo}' no es una fecha ISO (YYYY-MM-DD): {valor!r}"]
+    return []
+
+
+def _validar_precios(precios: Any, etiqueta: str) -> list[str]:
+    if not isinstance(precios, dict):
+        return [f"{etiqueta}: 'precios' debe ser un objeto JSON con los tipos de vehículo"]
+    errores: list[str] = []
+    for tipo in TIPOS_VEHICULO:
+        if tipo not in precios:
+            errores.append(f"{etiqueta}: falta el precio '{tipo}'")
+            continue
+        valor = precios[tipo]
+        if valor is None:
+            continue
+        if not _es_numero(valor) or valor < 0:
+            errores.append(
+                f"{etiqueta}: precio '{tipo}' debe ser número >= 0 o null: {valor!r}"
+            )
+    return errores
+
+
+def _validar_segunda_inspeccion(valor: Any, etiqueta: str) -> list[str]:
+    if not isinstance(valor, dict):
+        return [f"{etiqueta}: 'segunda_inspeccion' debe ser un objeto JSON"]
+    errores: list[str] = []
+    plazo = valor.get("plazo_dias")
+    if not isinstance(plazo, int) or isinstance(plazo, bool) or plazo <= 0:
+        errores.append(
+            f"{etiqueta}: 'segunda_inspeccion.plazo_dias' debe ser entero positivo: {plazo!r}"
+        )
+    coste = valor.get("coste")
+    if coste not in COSTES_SEGUNDA_INSPECCION:
+        errores.append(
+            f"{etiqueta}: 'segunda_inspeccion.coste' debe estar en "
+            f"{sorted(COSTES_SEGUNDA_INSPECCION)}: {coste!r}"
+        )
+    return errores
+
+
+def _validar_entrada(entrada: Any, idx: int) -> list[str]:
+    if not isinstance(entrada, dict):
+        return [f"tarifas[{idx}]: se esperaba un objeto JSON, no {type(entrada).__name__}"]
+    etiqueta = f"tarifas[{idx}] ({entrada.get('id')})"
+    errores: list[str] = []
+    if not isinstance(entrada.get("id"), str) or not entrada["id"].strip():
+        errores.append(f"{etiqueta}: falta el identificador 'id'")
+    if entrada.get("regimen") not in REGIMENES:
+        errores.append(
+            f"{etiqueta}: 'regimen' debe estar en {sorted(REGIMENES)}: "
+            f"{entrada.get('regimen')!r}"
+        )
+    errores.extend(_validar_precios(entrada.get("precios"), etiqueta))
+
+    iva = entrada.get("iva_incluido", "falta")
+    if not isinstance(iva, bool):
+        errores.append(f"{etiqueta}: 'iva_incluido' debe ser booleano: {iva!r}")
+    tasa = entrada.get("tasa_dgt", "falta")
+    if tasa != "incluida" and (not _es_numero(tasa) or tasa < 0):
+        errores.append(
+            f"{etiqueta}: 'tasa_dgt' debe ser número >= 0 o \"incluida\": {tasa!r}"
+        )
+
+    errores.extend(_validar_segunda_inspeccion(entrada.get("segunda_inspeccion"), etiqueta))
+
+    fuente = entrada.get("fuente_url")
+    partes = urlparse(fuente) if isinstance(fuente, str) else None
+    if partes is None or partes.scheme != "https" or not partes.netloc:
+        errores.append(f"{etiqueta}: 'fuente_url' debe ser una URL https: {fuente!r}")
+
+    errores.extend(_validar_fecha(entrada.get("vigente_desde"), "vigente_desde", etiqueta))
+    errores.extend(_validar_fecha(entrada.get("capturado_en"), "capturado_en", etiqueta))
+    return errores
+
+
+def validar_tarifas(datos: Any) -> list[str]:
+    """Devuelve la lista de errores descriptivos del dataset; vacía si es válido.
+
+    Nunca lanza excepción por datos malformados: cada problema se describe con
+    la entrada y el campo afectados.
+    """
+    if not isinstance(datos, dict):
+        return [f"El contenedor debe ser un objeto JSON, no {type(datos).__name__}"]
+    entradas = datos.get("tarifas")
+    if not isinstance(entradas, list) or not entradas:
+        return ["El contenedor debe incluir 'tarifas' como lista JSON no vacía"]
+    errores: list[str] = []
+    vistos: set[str] = set()
+    for idx, entrada in enumerate(entradas):
+        errores.extend(_validar_entrada(entrada, idx))
+        if isinstance(entrada, dict) and isinstance(entrada.get("id"), str):
+            if entrada["id"] in vistos:
+                errores.append(f"tarifas[{idx}]: identificador duplicado {entrada['id']!r}")
+            vistos.add(entrada["id"])
+    return errores
+
+
+def cargar_tarifas(origen: str | Path | None = None) -> dict[str, Any]:
+    """Carga el JSON de tarifas y lo valida; lanza ``TarifaInvalidaError`` si falla."""
+    ruta = Path(origen) if origen is not None else RUTA_TARIFAS
+    try:
+        datos = json.loads(ruta.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise TarifaInvalidaError(f"No se pudo leer el JSON de tarifas {ruta}: {exc}") from exc
+    errores = validar_tarifas(datos)
+    if errores:
+        raise TarifaInvalidaError("Tarifas inválidas: " + "; ".join(errores))
+    return datos
