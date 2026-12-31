@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "itv-es"
+version = "0.1.0"
+description = "CLI JSON-first, servidor MCP y visor local para la ITV en España"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [{ name = "Huntsman1756" }]
+keywords = ["itv", "espana", "spain", "cli", "mcp", "dgt", "vehiculos"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.6"]
+
+[project.scripts]
+itv = "itv_es.cli:main"
+itv-mcp = "itv_es.mcp_server:main"
+
+[project.urls]
+Homepage = "https://github.com/Huntsman1756/itv-es"
+Repository = "https://github.com/Huntsman1756/itv-es"
+Issues = "https://github.com/Huntsman1756/itv-es/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
