@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from itv_es.data.estaciones import (
+    CAMPOS_FUENTE_OBLIGATORIOS,
     COMUNIDAD_AUTONOMA_CATALUNA,
     FUENTE_URL_CATALUNA,
     EstacionInvalidaError,
@@ -31,6 +32,44 @@ CAMPOS = [
     "fuente_url",
     "capturado_en",
 ]
+
+
+# Claves reales del dataset Socrata 7dyp-y4dd, tal como vienen en la captura del
+# fixture (ver README.txt): un fixture con otro nombre de campo está mal.
+CAMPOS_FUENTE_REALES = {
+    "adre_a",
+    "codi_municipi",
+    "correu_electr_nic",
+    "cp",
+    "denominaci",
+    "estaci",
+    "geocoded_column",
+    "horari_de_servei",
+    "lat",
+    "localitzador_a_google_maps",
+    "long",
+    "municipi",
+    "operador",
+    "serveis_territorials",
+    "tel_atenc_public",
+    "web",
+}
+
+# Fixture que rompe el esquema a propósito para probar la validación estricta.
+FIXTURES_INVALIDOS_A_PROPOSITO = {CORRUPTO}
+
+
+def _problemas_de_esquema(nombre, filas):
+    """Campos que el recolector lee por nombre y faltan, o claves inventadas."""
+    problemas = []
+    for idx, fila in enumerate(filas):
+        faltan = [campo for campo in CAMPOS_FUENTE_OBLIGATORIOS if campo not in fila]
+        inventados = sorted(set(fila) - CAMPOS_FUENTE_REALES)
+        if faltan:
+            problemas.append(f"{nombre} fila {idx}: faltan campos reales {faltan}")
+        if inventados:
+            problemas.append(f"{nombre} fila {idx}: campos inexistentes {inventados}")
+    return problemas
 
 
 def _serializar(estaciones):
@@ -83,6 +122,33 @@ def test_registro_normalizado_con_procedencia():
         "fuente_url": FUENTE_URL_CATALUNA,
         "capturado_en": CAPTURADO_EN,
     }
+
+
+def test_fixtures_usan_los_campos_reales_de_la_fuente():
+    rutas = sorted(FIXTURES.parent.rglob("*.json"))
+    assert FIXTURE in rutas and CORRUPTO in rutas
+    for ruta in rutas:
+        if ruta in FIXTURES_INVALIDOS_A_PROPOSITO:
+            continue
+        filas = json.loads(ruta.read_text(encoding="utf-8"))
+        assert _problemas_de_esquema(ruta.name, filas) == []
+        assert len(recolectar_estaciones(ruta, capturado_en=CAPTURADO_EN)) == len(filas)
+
+
+def test_la_comprobacion_detecta_fixtures_con_campos_inventados():
+    # El fixture malo conocido sí es detectado por la comprobación.
+    corrupto = json.loads(CORRUPTO.read_text(encoding="utf-8"))
+    assert _problemas_de_esquema(CORRUPTO.name, corrupto)
+
+    filas = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    malo = [dict(fila) for fila in filas]
+    malo[0]["municipio"] = malo[0].pop("municipi")  # nombre inventado por analogía
+    problemas = _problemas_de_esquema(FIXTURE.name, malo)
+    assert problemas
+    assert "municipi" in problemas[0]
+    assert "municipio" in problemas[1]
+    with pytest.raises(EstacionInvalidaError, match="municipi"):
+        recolectar_estaciones(malo, capturado_en=CAPTURADO_EN)
 
 
 def test_falla_con_datos_incompletos():

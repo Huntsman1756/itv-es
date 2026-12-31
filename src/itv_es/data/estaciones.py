@@ -39,6 +39,10 @@ _CAMPOS_TEXTO = {
 }
 
 
+# Esquema esperado de la fuente: campos que el recolector lee por nombre en cada fila.
+CAMPOS_FUENTE_OBLIGATORIOS = (*_CAMPOS_TEXTO, "lat", "long", "tel_atenc_public")
+
+
 class EstacionInvalidaError(ValueError):
     """La fuente no cumple el esquema esperado o trae registros incompletos."""
 
