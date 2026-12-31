@@ -44,6 +44,37 @@ COSTES_SEGUNDA_INSPECCION = frozenset(
     {"gratuita", "tarifa_reducida", "tarifa_completa"}
 )
 
+# Esquema declarado del dataset: claves reales del contenedor, de cada entrada,
+# de ``precios`` y de ``segunda_inspeccion``. Cualquier fixture de test debe usar
+# exactamente estas claves: ni ausentes las obligatorias ni inventadas.
+CAMPOS_CONTENEDOR_OBLIGATORIOS = ("tarifas",)
+CAMPOS_CONTENEDOR = (
+    "version",
+    "generado_en",
+    "fuente_contraste_url",
+    "notas",
+    *CAMPOS_CONTENEDOR_OBLIGATORIOS,
+)
+CAMPOS_ENTRADA_OBLIGATORIOS = (
+    "id",
+    "regimen",
+    "precios",
+    "iva_incluido",
+    "tasa_dgt",
+    "segunda_inspeccion",
+    "fuente_url",
+    "vigente_desde",
+    "capturado_en",
+)
+CAMPOS_ENTRADA = (
+    *CAMPOS_ENTRADA_OBLIGATORIOS,
+    "nombre",
+    "vigente_desde_precision",
+    "referencia",
+)
+CAMPOS_PRECIOS = TIPOS_VEHICULO
+CAMPOS_SEGUNDA_INSPECCION = ("plazo_dias", "coste")
+
 # Jurisdicciones de régimen regulado (parte 1 del dataset: sin Madrid ni Murcia).
 JURISDICCIONES_REGULADAS = (
     "andalucia",
