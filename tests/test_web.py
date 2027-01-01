@@ -5,6 +5,7 @@ import json
 import socket
 import threading
 import time
+from pathlib import Path
 from urllib.parse import urlencode
 
 import pytest
@@ -66,6 +67,35 @@ def test_estaciones_devuelve_200_json(servidor):
     assert datos["total"] == len(datos["estaciones"]) > 0
     for estacion in datos["estaciones"]:
         assert estacion["enlace_cita"].startswith("https://")
+
+
+def test_estaciones_comunidad_excluida_devuelve_no_incluida_con_motivo(servidor):
+    cobertura = json.loads(
+        (Path(__file__).resolve().parents[1] / "src" / "itv_es" / "data" / "cobertura.json")
+        .read_text(encoding="utf-8")
+    )
+    motivos = {e["comunidad"]: e["motivo"] for e in cobertura if not e["incluida"]}
+    for provincia in ("País Vasco", "Asturias"):
+        query = urlencode({"provincia": provincia})
+        estado, _tipo, datos = _get_json(servidor, f"/api/estaciones?{query}")
+        assert estado == 200
+        assert datos["estaciones"] == [] and datos["total"] == 0
+        assert datos["sugerencias"] == [] and datos["fuente_url"] is None
+        assert datos["no_incluida"]["comunidad"] == provincia
+        assert datos["no_incluida"]["motivo"] == motivos[provincia]
+        assert datos["no_incluida"]["texto"] == (
+            f"{provincia}: no incluida (sin fuente oficial). {motivos[provincia]}"
+        )
+
+
+def test_pagina_lista_comunidades_excluidas_con_su_motivo(servidor):
+    for ruta in ("/", "/estaciones"):
+        estado, tipo, cuerpo = _get(servidor, ruta)
+        assert estado == 200 and tipo == "text/html; charset=utf-8"
+        html = cuerpo.decode("utf-8")
+        assert "no incluida (sin fuente oficial)" in html
+        assert "País Vasco" in html
+        assert "sin listado oficial reutilizable" in html.lower()
 
 
 def test_estaciones_fuente_url_es_la_de_los_registros_devueltos(servidor):

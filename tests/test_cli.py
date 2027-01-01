@@ -181,6 +181,35 @@ def test_estaciones_por_municipio_provincia_y_cp(capsys):
     assert por_cp["estaciones"][0]["municipio"] == "Huesca"
 
 
+def test_estaciones_comunidad_excluida_dice_no_incluida_con_motivo(capsys):
+    codigo = main(["estaciones", "--comunidad", "Asturias"])
+    salida = capsys.readouterr()
+    assert codigo == 0
+    assert "Asturias: no incluida (sin fuente oficial)" in salida.out
+
+    datos = json.loads(salida.out)
+    assert datos["estaciones"] == [] and datos["total"] == 0
+    assert datos["no_incluida"]["comunidad"] == "Asturias"
+    assert datos["no_incluida"]["motivo"] in salida.out
+    assert datos["no_incluida"]["motivo"]
+    assert datos["sugerencias"] == [] and datos["fuente_url"] is None
+
+
+def test_estaciones_comunidad_incluida_devuelve_registros_con_su_fuente(capsys):
+    datos = _json(capsys, ["estaciones", "--comunidad", "Galicia", "--limit", "5"])
+    assert datos["total"] == 5 and len(datos["estaciones"]) == 5
+    assert datos["no_incluida"] is None
+    assert all(e["comunidad_autonoma"] == "Galicia" for e in datos["estaciones"])
+    assert datos["fuente_url"].startswith("https://abertos.xunta.gal/")
+    assert all(e["fuente_url"] == datos["fuente_url"] for e in datos["estaciones"])
+
+
+def test_estaciones_provincia_excluida_tambien_dice_no_incluida(capsys):
+    datos = _json(capsys, ["estaciones", "--provincia", "Asturias"])
+    assert datos["estaciones"] == []
+    assert datos["no_incluida"]["texto"].startswith("Asturias: no incluida (sin fuente oficial)")
+
+
 def test_estaciones_sin_resultados_sugiere_municipio(capsys):
     codigo, err = _error(capsys, ["estaciones", "--municipio", "Madird"])
     assert codigo == 1

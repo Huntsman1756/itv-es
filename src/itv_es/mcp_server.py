@@ -21,10 +21,16 @@ from mcp.server.mcpserver import MCPServer
 
 from itv_es import __version__
 from itv_es.cli import _buscar_tarifa, _normalizar
-from itv_es.core.busqueda import buscar, buscar_cercanas, fuente_comun, sugerencias
+from itv_es.core.busqueda import (
+    buscar,
+    buscar_cercanas,
+    buscar_comunidad,
+    fuente_comun,
+    sugerencias,
+)
 from itv_es.core.caducidad import proxima_itv
 from itv_es.core.comparador import comparar
-from itv_es.core.estado import RUTA_COBERTURA, resumen
+from itv_es.core.estado import RUTA_COBERTURA, comunidad_no_incluida, resumen
 from itv_es.core.segunda_inspeccion import segunda_inspeccion
 from itv_es.data.tarifas import cargar_tarifas
 
@@ -114,31 +120,35 @@ def itv_estaciones_cerca(
     codigo_postal: str | None = None,
     municipio: str | None = None,
     provincia: str | None = None,
+    comunidad: str | None = None,
     lat: float | None = None,
     lon: float | None = None,
     limite: int = 10,
 ) -> dict[str, Any]:
-    """Busca estaciones ITV por código postal, municipio, provincia o coordenadas.
+    """Busca estaciones ITV por código postal, municipio, provincia, comunidad o coordenadas.
 
     Args:
         codigo_postal: código postal español (5 dígitos).
         municipio: nombre del municipio (sin distinguir tildes ni mayúsculas).
         provincia: nombre de la provincia.
+        comunidad: nombre de la comunidad autónoma; si no está incluida en el
+            dataset, la respuesta lo indica en ``no_incluida`` con su motivo.
         lat: latitud en grados decimales para buscar por proximidad.
         lon: longitud en grados decimales para buscar por proximidad.
         limite: número máximo de estaciones devueltas.
     """
+    no_incluida = comunidad_no_incluida(comunidad)
     if lat is not None and lon is not None:
         estaciones = buscar_cercanas(lat, lon, limite)
         consulta = f"{lat},{lon}"
     else:
-        texto = codigo_postal or municipio or provincia
+        texto = codigo_postal or municipio or provincia or comunidad
         if not texto:
             raise ValueError(
-                "indicá codigo_postal, municipio, provincia o lat y lon"
+                "indicá codigo_postal, municipio, provincia, comunidad o lat y lon"
             )
         consulta = texto
-        estaciones = buscar(texto)
+        estaciones = buscar_comunidad(comunidad) if comunidad else buscar(texto)
         if codigo_postal:
             estaciones = [e for e in estaciones if e["codigo_postal"] == codigo_postal]
         if provincia:
@@ -150,12 +160,14 @@ def itv_estaciones_cerca(
                 e for e in estaciones if _normalizar(municipio) in _normalizar(e["municipio"])
             ]
         estaciones = estaciones[: max(limite, 0)]
+        no_incluida = no_incluida or comunidad_no_incluida(consulta)
     return {
         "consulta": consulta,
         "total": len(estaciones),
         "estaciones": estaciones,
-        "sugerencias": [] if estaciones else sugerencias(consulta),
+        "sugerencias": [] if (estaciones or no_incluida) else sugerencias(consulta),
         "fuente_url": fuente_comun(estaciones),
+        "no_incluida": no_incluida,
     }
 
 

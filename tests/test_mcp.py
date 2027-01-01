@@ -42,6 +42,7 @@ PARAMETROS_ESPERADOS = {
         "codigo_postal",
         "municipio",
         "provincia",
+        "comunidad",
         "lat",
         "lon",
         "limite",
@@ -152,6 +153,33 @@ def test_estaciones_cerca_por_codigo_postal_conocido():
     assert all(e["municipio"] == "Talavera de la Reina" for e in resultado["estaciones"])
     assert all(_es_url(e["fuente_url"]) for e in resultado["estaciones"])
     assert _es_url(resultado["fuente_url"])
+
+
+def test_estaciones_cerca_comunidad_excluida_devuelve_motivo():
+    cobertura = json.loads((DATOS / "cobertura.json").read_text(encoding="utf-8"))
+    motivos = {e["comunidad"]: e["motivo"] for e in cobertura if not e["incluida"]}
+    for comunidad, motivo in motivos.items():
+        resultado = itv_estaciones_cerca(comunidad=comunidad, limite=5)
+        assert resultado["estaciones"] == [] and resultado["total"] == 0
+        assert resultado["sugerencias"] == []
+        assert resultado["no_incluida"]["comunidad"] == comunidad
+        assert resultado["no_incluida"]["motivo"] == motivo
+        assert resultado["no_incluida"]["texto"] == (
+            f"{comunidad}: no incluida (sin fuente oficial). {motivo}"
+        )
+
+
+def test_estaciones_cerca_comunidad_incluida_no_marca_no_incluida():
+    resultado = itv_estaciones_cerca(comunidad="País Vasco", limite=5)
+    assert resultado["no_incluida"]["motivo"] == (
+        "Sin listado oficial reutilizable: la página autonómica de ITV no declara "
+        "condiciones de reutilización"
+    )
+    incluida = itv_estaciones_cerca(comunidad="Cataluña", limite=3)
+    assert incluida["no_incluida"] is None
+    assert incluida["total"] == 3
+    assert all(e["comunidad_autonoma"] == "Cataluña" for e in incluida["estaciones"])
+    assert _es_url(incluida["fuente_url"])
 
 
 def test_estaciones_cerca_por_coordenadas():

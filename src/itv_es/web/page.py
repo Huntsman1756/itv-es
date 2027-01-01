@@ -2,8 +2,18 @@
 
 import html
 
+from itv_es.core.estado import comunidades_excluidas, texto_no_incluida
 from itv_es.core.segunda_inspeccion import REGLAS
 from itv_es.data.tarifas import cargar_tarifas
+
+
+def _filas_comunidades_excluidas() -> str:
+    """Filas de las comunidades sin fuente oficial, con su motivo de cobertura."""
+    return "\n".join(
+        f"        <tr><td>{html.escape(e['comunidad'])}</td>"
+        f"<td>{html.escape(texto_no_incluida(e))}</td></tr>"
+        for e in comunidades_excluidas()
+    )
 
 
 def _filas_segunda_inspeccion() -> str:
@@ -146,6 +156,19 @@ a { color: var(--accent); }
     <div class="resultado" id="resultado-comparar" role="status" aria-live="polite"></div>
   </section>
 
+  <section id="bloque-estaciones-excluidas">
+    <h2>Comunidades sin fuente oficial de estaciones</h2>
+    <p class="src">Estas comunidades no se publican: no hay listado oficial reutilizable.</p>
+    <table>
+      <thead>
+        <tr><th>Comunidad</th><th>Estado</th></tr>
+      </thead>
+      <tbody>
+{{FILAS_COMUNIDADES_EXCLUIDAS}}
+      </tbody>
+    </table>
+  </section>
+
   <section id="bloque-segunda-inspeccion">
     <h2>Reglas de segunda inspección por comunidad</h2>
     <table>
@@ -215,6 +238,7 @@ a { color: var(--accent); }
       .then(function (res) {
         if (!res.ok) { fallo(cont, res.datos.error || "Error en la búsqueda"); return; }
         cont.textContent = "";
+        if (res.datos.no_incluida) { cont.appendChild(el("p", res.datos.no_incluida.texto)); return; }
         if (!res.datos.estaciones.length) { cont.appendChild(el("p", "Sin estaciones para esa consulta")); return; }
         var tabla = el("table");
         var cab = el("tr");
@@ -280,4 +304,6 @@ a { color: var(--accent); }
 </script>
 </body>
 </html>
-""".replace("{{FILAS_SEGUNDA_INSPECCION}}", _filas_segunda_inspeccion())
+""".replace("{{FILAS_SEGUNDA_INSPECCION}}", _filas_segunda_inspeccion()).replace(
+    "{{FILAS_COMUNIDADES_EXCLUIDAS}}", _filas_comunidades_excluidas()
+)

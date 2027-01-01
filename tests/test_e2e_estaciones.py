@@ -58,6 +58,60 @@ def test_recoleccion_hasta_dataset_publicado(tmp_path, capsys):
     assert "sin estaciones" in capsys.readouterr().err
 
 
+def test_comunidad_excluida_e_incluida_de_extremo_a_extremo(capsys):
+    import http.client
+    import threading
+    from urllib.parse import urlencode
+
+    from itv_es.web.server import ServidorWeb
+
+    # Camino CLI: comunidad excluida con su motivo y código 0.
+    codigo = main(["estaciones", "--comunidad", "Asturias"])
+    salida = capsys.readouterr().out
+    assert codigo == 0
+    assert "Asturias: no incluida (sin fuente oficial)" in salida
+    datos_cli = json.loads(salida)
+    assert datos_cli["no_incluida"]["motivo"] in salida
+    assert "0 resultados" not in salida
+
+    # Camino CLI: comunidad incluida con registros y su fuente oficial.
+    assert main(["estaciones", "--comunidad", "La Rioja", "--limit", "50"]) == 0
+    datos = json.loads(capsys.readouterr().out)
+    assert datos["no_incluida"] is None
+    assert datos["total"] == len(datos["estaciones"]) > 0
+    assert all(e["comunidad_autonoma"] == "La Rioja" for e in datos["estaciones"])
+    assert datos["fuente_url"].startswith("https://datos.gob.es/")
+    assert all(e["fuente_url"] == datos["fuente_url"] for e in datos["estaciones"])
+
+    # Camino web: la API y la página sirven el mismo motivo.
+    httpd = ServidorWeb("127.0.0.1", 0)
+    hilo = threading.Thread(target=httpd.serve_forever, daemon=True)
+    hilo.start()
+    try:
+        puerto = httpd.server_address[1]
+        conexion = http.client.HTTPConnection("127.0.0.1", puerto, timeout=5)
+        try:
+            conexion.request("GET", "/api/estaciones?" + urlencode({"provincia": "Asturias"}))
+            respuesta = conexion.getresponse()
+            api = json.loads(respuesta.read().decode("utf-8"))
+            assert respuesta.status == 200
+            assert api["no_incluida"] == datos_cli["no_incluida"]
+
+            conexion.request("GET", "/estaciones")
+            respuesta = conexion.getresponse()
+            html = respuesta.read().decode("utf-8")
+            assert respuesta.status == 200
+            assert "no incluida (sin fuente oficial)" in html
+            assert "País Vasco" in html
+            assert datos_cli["no_incluida"]["motivo"] in html
+        finally:
+            conexion.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        hilo.join(timeout=5)
+
+
 def test_datos_validar_sobre_el_dataset_publicado(capsys):
     assert main(["datos", "validar"]) == 0
     resumen = json.loads(capsys.readouterr().out)
