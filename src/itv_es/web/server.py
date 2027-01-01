@@ -19,7 +19,7 @@ from itv_es import __version__
 from itv_es.core.busqueda import buscar, fuente_comun, sugerencias
 from itv_es.core.caducidad import proxima_itv
 from itv_es.core.comparador import comparar
-from itv_es.core.estado import resumen
+from itv_es.core.estado import comunidad_no_incluida, resumen
 from itv_es.data.estaciones import DIRECTORIO_DATOS, informe_cobertura_provincias
 from itv_es.web.page import PAGINA_HTML
 
@@ -89,12 +89,14 @@ def _estaciones(query: dict[str, list[str]]) -> dict[str, Any]:
     resultado = [
         {**e, "enlace_cita": e.get("url_cita") or e.get("fuente_url")} for e in estaciones
     ]
+    no_incluida = comunidad_no_incluida(consulta) if not resultado else None
     return {
         "consulta": consulta,
         "total": len(resultado),
         "estaciones": resultado,
-        "sugerencias": [] if resultado else sugerencias(consulta),
+        "sugerencias": [] if (resultado or no_incluida) else sugerencias(consulta),
         "fuente_url": fuente_comun(resultado),
+        "no_incluida": no_incluida,
     }
 
 
@@ -154,7 +156,7 @@ def build_handler():
         def do_GET(self) -> None:
             partes = urlsplit(self.path)
             ruta = partes.path
-            if ruta == "/":
+            if ruta in ("/", "/estaciones"):
                 self._enviar(200, PAGINA_HTML.encode("utf-8"), "text/html; charset=utf-8")
                 return
             if ruta == "/api/estado":

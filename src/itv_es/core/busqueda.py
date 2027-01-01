@@ -53,6 +53,18 @@ def buscar(texto: str) -> list[dict[str, Any]]:
     return resultados
 
 
+def buscar_comunidad(comunidad: str) -> list[dict[str, Any]]:
+    """Estaciones cuya comunidad autónoma coincide con ``comunidad``."""
+    filtro = _normalizar(comunidad)
+    if not filtro:
+        return []
+    return [
+        dict(estacion)
+        for estacion in _estaciones()
+        if filtro in _normalizar(estacion["comunidad_autonoma"])
+    ]
+
+
 def sugerencias(texto: str, limite: int = 5) -> list[str]:
     """Municipios y provincias parecidos a ``texto``, de más a menos semejante."""
     consulta = _normalizar(texto)

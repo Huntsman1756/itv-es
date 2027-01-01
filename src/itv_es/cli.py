@@ -177,18 +177,22 @@ def _cmd_segunda_inspeccion(args: argparse.Namespace) -> int:
 
 
 def _cmd_estaciones(args: argparse.Namespace) -> int:
-    consulta = args.cp or args.municipio or args.provincia
+    consulta = args.cp or args.municipio or args.provincia or args.comunidad
     if not consulta:
         return _error(
-            "indicá --cp, --municipio o --provincia "
+            "indicá --cp, --municipio, --provincia o --comunidad "
             "(p. ej. itv estaciones --municipio Madrid)."
         )
     datos = _servidor_mcp().itv_estaciones_cerca(
         codigo_postal=args.cp,
         municipio=args.municipio,
         provincia=args.provincia,
+        comunidad=args.comunidad,
         limite=args.limit,
     )
+    if datos.get("no_incluida"):
+        _imprimir(datos, args, _COLUMNAS_ESTACIONES)
+        return 0
     if not datos["estaciones"]:
         pistas = datos["sugerencias"]
         if pistas:
@@ -425,6 +429,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--municipio", default=None, help="Municipio (sin distinguir tildes ni mayúsculas)."
     )
     estaciones.add_argument("--provincia", default=None, help="Provincia.")
+    estaciones.add_argument(
+        "--comunidad",
+        default=None,
+        help="Comunidad autónoma (las excluidas se responden con su motivo).",
+    )
     estaciones.add_argument(
         "--limit",
         type=_limite,
