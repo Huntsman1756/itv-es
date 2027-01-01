@@ -38,6 +38,7 @@ def artefactos(tmp_path_factory):
         [sys.executable, "-m", "build", "--no-isolation", "--outdir", str(salida)],
         cwd=proyecto,
         capture_output=True,
+        check=False,
         text=True,
     )
     assert proceso.returncode == 0, (
@@ -88,6 +89,7 @@ def instalado(tmp_path_factory, artefactos):
     proceso = subprocess.run(
         [sys.executable, "-m", "venv", str(destino)],
         capture_output=True,
+        check=False,
         text=True,
     )
     assert proceso.returncode == 0, (
@@ -103,6 +105,7 @@ def instalado(tmp_path_factory, artefactos):
             str(artefactos["wheel"]),
         ],
         capture_output=True,
+        check=False,
         text=True,
     )
     assert proceso.returncode == 0, (
@@ -119,6 +122,7 @@ def _ejecutar_instalado(destino, script, *args):
         cwd=destino,
         env=entorno,
         capture_output=True,
+        check=False,
         text=True,
     )
 

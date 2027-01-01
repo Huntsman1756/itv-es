@@ -8,11 +8,13 @@ import pytest
 from itv_es.data.estaciones import (
     CAMPOS_FUENTE_OBLIGATORIOS,
     COMUNIDAD_AUTONOMA_CATALUNA,
+    COMUNIDADES,
     FUENTE_URL_CATALUNA,
     EstacionInvalidaError,
-    COMUNIDADES,
+    construir_cobertura,
     extraer_fichas,
     extraer_marcadores,
+    recolectar_desde_manifiesto,
     recolectar_estaciones,
     recolectar_estaciones_aeca,
     recolectar_estaciones_aragon,
@@ -21,9 +23,7 @@ from itv_es.data.estaciones import (
     recolectar_estaciones_extremadura,
     recolectar_estaciones_madrid,
     recolectar_estaciones_valencia,
-    recolectar_desde_manifiesto,
     serializar_dataset,
-    construir_cobertura,
     validar_dataset,
 )
 

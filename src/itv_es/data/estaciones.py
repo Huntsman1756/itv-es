@@ -944,15 +944,16 @@ COMUNIDADES = {
     "es-ce": ("Ceuta", None, _SIN_LISTADO_LOCAL),
     "es-cl": ("Castilla y León", "CC BY 4.0", None),
     "es-cm": ("Castilla-La Mancha", "CC BY-SA 3.0 ES", None),
-    "es-cn": ("Canarias", None, "El portal de datos abiertos solo publica estadísticas "
-              "de inspecciones, no de estaciones"),
+    "es-cn": ("Canarias", None,
+              ("El portal de datos abiertos solo publica estadísticas "
+               "de inspecciones, no de estaciones")),
     "es-ct": ("Cataluña", "Condiciones de uso de los datos abiertos de la Generalitat", None),
-    "es-ex": ("Extremadura", "Documento oficial de la Junta de Extremadura; "
-              "sin licencia explícita de reutilización", None),
+    "es-ex": ("Extremadura", ("Documento oficial de la Junta de Extremadura; "
+                              "sin licencia explícita de reutilización"), None),
     "es-ga": ("Galicia", _LICENCIA_AECA, None), "es-nc": ("Navarra", _LICENCIA_AECA, None),
     "es-pv": ("País Vasco", _LICENCIA_AECA, None), "es-ri": ("La Rioja", _LICENCIA_AECA, None),
-    "es-ib": ("Illes Balears", None, "Sin listado oficial reutilizable localizado "
-              "(el portal de datos abiertos no responde)"),
+    "es-ib": ("Illes Balears", None, ("Sin listado oficial reutilizable localizado "
+                                      "(el portal de datos abiertos no responde)")),
     "es-mc": ("Región de Murcia", None, _SIN_LISTADO),
     "es-md": ("Comunidad de Madrid", "Aviso legal de la Comunidad de Madrid", None),
     "es-ml": ("Melilla", None, _SIN_LISTADO_LOCAL),

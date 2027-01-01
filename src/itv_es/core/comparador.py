@@ -282,7 +282,7 @@ def _estacion_mas_cercana(
                 return dict(estacion)
     # ponytail: sin coordenadas no hay Haversine; se devuelve la primera estación
     # del listado por id. El dataset solo publica coordenadas en algunas CCAA.
-    primera = sorted(estaciones, key=lambda estacion: estacion["id"])[0]
+    primera = min(estaciones, key=lambda estacion: estacion["id"])
     return {**primera, "distancia_km": None}
 
 

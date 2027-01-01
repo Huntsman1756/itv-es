@@ -227,7 +227,7 @@ def test_web_help_muestra_host_y_port_por_defecto(capsys):
 
 
 def test_web_arranca_servidor_e_imprime_url(capsys, monkeypatch):
-    import itv_es.web as web
+    from itv_es import web
 
     creados = []
 
