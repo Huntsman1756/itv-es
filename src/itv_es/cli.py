@@ -22,6 +22,11 @@ from itv_es.data.estaciones import (
     validar_dataset,
     validar_ficheros,
 )
+from itv_es.data.frescura import (
+    UMBRAL_DIAS_POR_DEFECTO,
+    FrescuraInvalidaError,
+    cargar_frescura,
+)
 from itv_es.data.tarifas import TarifaInvalidaError, cargar_tarifas
 
 
@@ -147,6 +152,15 @@ def _cmd_tarifas(args: argparse.Namespace) -> int:
             )
         entrada = {**entrada, "tipo": args.tipo, "precio": precios[args.tipo]}
     _imprimir(entrada, args)
+    return 0
+
+
+def _cmd_informe_frescura(args: argparse.Namespace) -> int:
+    try:
+        datos = cargar_frescura(args.datos, umbral_dias=args.umbral_dias)
+    except (FrescuraInvalidaError, ValueError) as exc:
+        return _error(str(exc), 2)
+    _imprimir(datos, args)
     return 0
 
 
@@ -319,6 +333,16 @@ def _puerto_web(valor: str) -> int:
     return puerto
 
 
+def _umbral_dias(valor: str) -> int:
+    try:
+        numero = int(valor)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("debe ser un entero >= 0") from exc
+    if numero < 0:
+        raise argparse.ArgumentTypeError("debe ser un entero >= 0")
+    return numero
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="itv",
@@ -455,6 +479,22 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
         help="turismo_gasolina, turismo_diesel, turismo_electrico, moto, ciclomotor o furgoneta.",
     )
+    frescura = subcomandos.add_parser(
+        "informe-frescura",
+        parents=[tabla],
+        help="Informe de frescura por fuente: registros y capturado_en antiguo/reciente.",
+    )
+    frescura.add_argument(
+        "--datos",
+        default=None,
+        help="Ruta alternativa al JSON de tarifas (por defecto, el dataset del paquete).",
+    )
+    frescura.add_argument(
+        "--umbral-dias",
+        type=_umbral_dias,
+        default=UMBRAL_DIAS_POR_DEFECTO,
+        help=f"Días de antigüedad para marcar una fuente (por defecto {UMBRAL_DIAS_POR_DEFECTO}).",
+    )
     subcomandos.add_parser(
         "estado",
         parents=[tabla],
@@ -511,6 +551,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     if args.comando in {"tarifas", "precios"}:
         return _cmd_tarifas(args)
+    if args.comando == "informe-frescura":
+        return _cmd_informe_frescura(args)
     if args.comando == "cuando":
         return _cmd_cuando(args)
     if args.comando == "segunda-inspeccion":
