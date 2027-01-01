@@ -48,16 +48,16 @@ def test_sugerencias_vacias():
 
 
 def test_buscar_cercanas_ordena_por_haversine_e_incluye_distancia():
-    gijon = buscar("Gijón")[0]
-    cercanas = buscar_cercanas(gijon["lat"], gijon["lon"], limite=5)
+    sabon = next(e for e in buscar("Arteixo") if e["id"] == "es-ga-itv-coruna-sabon")
+    cercanas = buscar_cercanas(sabon["lat"], sabon["lon"], limite=5)
     assert len(cercanas) == 5
     distancias = [e["distancia_km"] for e in cercanas]
     assert distancias == sorted(distancias)
-    assert cercanas[0]["id"] == gijon["id"]
+    assert cercanas[0]["id"] == sabon["id"]
     assert cercanas[0]["distancia_km"] == 0.0
-    # Gijón y Avilés están a unos 20-30 km en línea recta.
-    aviles = next(e for e in cercanas if e["municipio"] == "Avilés")
-    assert 15 < aviles["distancia_km"] < 35
+    # Sabón (Arteixo) y O Espírito Santo (Sada) están a unos 15-25 km en línea recta.
+    sada = next(e for e in cercanas if e["id"] == "es-ga-itv-espirito-santo")
+    assert 15 < sada["distancia_km"] < 25
 
 
 def test_buscar_cercanas_excluye_estaciones_sin_coordenadas():

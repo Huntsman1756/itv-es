@@ -68,6 +68,16 @@ def test_estaciones_devuelve_200_json(servidor):
         assert estacion["enlace_cita"].startswith("https://")
 
 
+def test_estaciones_fuente_url_es_la_de_los_registros_devueltos(servidor):
+    query = urlencode({"provincia": "Castellón"})
+    estado, _tipo, datos = _get_json(servidor, f"/api/estaciones?{query}")
+    assert estado == 200
+    assert datos["estaciones"]
+    assert datos["fuente_url"] == datos["estaciones"][0]["fuente_url"]
+    assert "abertos.xunta.gal" not in datos["fuente_url"]
+    assert all(e["fuente_url"] == datos["fuente_url"] for e in datos["estaciones"])
+
+
 def test_comparar_devuelve_200_json(servidor):
     query = urlencode({"provincia": "Valencia"})
     estado, tipo, datos = _get_json(servidor, f"/api/comparar?{query}")

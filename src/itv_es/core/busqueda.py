@@ -97,3 +97,10 @@ def buscar_cercanas(lat: float, lon: float, limite: int = 10) -> list[dict[str, 
         cercanas.append({**estacion, "distancia_km": round(distancia, 2)})
     cercanas.sort(key=lambda estacion: (estacion["distancia_km"], estacion["id"]))
     return cercanas[:limite]
+
+
+def fuente_comun(estaciones: list[dict[str, Any]]) -> str | None:
+    """URL de la fuente de los registros devueltos, o ``None`` si no hay registros."""
+    fuentes = sorted({estacion["fuente_url"] for estacion in estaciones
+                      if estacion.get("fuente_url")})
+    return fuentes[0] if fuentes else None

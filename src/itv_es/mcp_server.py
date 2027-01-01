@@ -21,7 +21,7 @@ from mcp.server.mcpserver import MCPServer
 
 from itv_es import __version__
 from itv_es.cli import _buscar_tarifa, _normalizar
-from itv_es.core.busqueda import buscar, buscar_cercanas, sugerencias
+from itv_es.core.busqueda import buscar, buscar_cercanas, fuente_comun, sugerencias
 from itv_es.core.caducidad import proxima_itv
 from itv_es.core.comparador import comparar
 from itv_es.core.estado import RUTA_COBERTURA, resumen
@@ -29,7 +29,6 @@ from itv_es.core.segunda_inspeccion import segunda_inspeccion
 from itv_es.data.tarifas import cargar_tarifas
 
 FUENTE_URL_CADUCIDAD = "https://www.boe.es/buscar/act.php?id=BOE-A-2017-12841"
-FUENTE_URL_ESTACIONES = "https://www.aeca-itv.com/la-itv/donde-pasar-la-itv/"
 FUENTE_URL_DATOS = "https://datos.gob.es/es/catalogo/conjuntos-datos"
 
 
@@ -156,7 +155,7 @@ def itv_estaciones_cerca(
         "total": len(estaciones),
         "estaciones": estaciones,
         "sugerencias": [] if estaciones else sugerencias(consulta),
-        "fuente_url": FUENTE_URL_ESTACIONES,
+        "fuente_url": fuente_comun(estaciones),
     }
 
 

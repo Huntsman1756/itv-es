@@ -2,12 +2,13 @@
   "capturado_en": "2027-01-01",
   "fuentes": {
     "cataluna": "itv_cataluna/estaciones.csv",
-    "aeca": ["itv_aeca/indice.html", "itv_aeca/fichas.html"],
     "castilla_leon": "itv_castilla_leon/estaciones.csv",
     "castilla_la_mancha": "itv_castilla_la_mancha/estaciones.csv",
     "madrid": "itv_madrid/estaciones.html",
     "aragon": "itv_aragon/estaciones.html",
     "valencia": "itv_valencia/estaciones.json",
-    "extremadura": "itv_extremadura/estaciones.xlsx"
+    "extremadura": "itv_extremadura/estaciones.xlsx",
+    "galicia": "itv_galicia/estaciones.csv",
+    "rioja": "itv_rioja/estaciones.geojson"
   }
 }

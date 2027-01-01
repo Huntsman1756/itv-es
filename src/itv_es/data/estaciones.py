@@ -27,6 +27,7 @@ import html
 import io
 import json
 import re
+import unicodedata
 import xml.etree.ElementTree as ET
 import zipfile
 from collections import Counter
@@ -925,6 +926,123 @@ def recolectar_estaciones_extremadura(origen, *, capturado_en):
 
 
 # ---------------------------------------------------------------------------
+# Fuentes oficiales de la parte 2: Galicia y La Rioja
+# ---------------------------------------------------------------------------
+
+FUENTE_URL_GALICIA = (
+    "https://abertos.xunta.gal/catalogo/territorio-vivienda-transporte/-/dataset/0304/"
+    "estacions-inspeccion-tecnica-vehiculos"
+)
+FUENTE_URL_LA_RIOJA = "https://datos.gob.es/es/catalogo/a17002943-estaciones-itv-autorizadas"
+_CAMPOS_GALICIA = ("NOME DA ESTACIÓN", "ENDEREZO", "CONCELLO", "CÓDIGO POSTAL", "PROVINCIA",
+                   "SOLICITUDE DE CITA PREVIA", "COORDENADAS GMAPS")
+_PROVINCIAS_GALICIA = ("A Coruña", "Lugo", "Ourense", "Pontevedra")
+_RE_PREFIJO_ESTACION = re.compile(r"^Estaci[oó]n ITV (?:de|do|da|del)\s+", re.IGNORECASE)
+_RE_GRADOS_MINUTOS = re.compile(r"(-?\d+)°\s*([\d.]+)['′]?")
+
+
+def _grados_minutos(grados, minutos):
+    valor = abs(int(grados)) + float(minutos) / 60
+    return round(-valor if grados.startswith("-") else valor, 6)
+
+
+def _coordenadas_galicia(texto, contexto):
+    """Coordenadas del CSV gallego: grados con minutos decimales o decimales."""
+    grados = _RE_GRADOS_MINUTOS.findall(texto)
+    if len(grados) == 2:
+        return _grados_minutos(*grados[0]), _grados_minutos(*grados[1])
+    partes = texto.split(",")
+    if len(partes) == 2:
+        try:
+            return round(float(partes[0]), 6), round(float(partes[1]), 6)
+        except ValueError as exc:
+            raise EstacionInvalidaError(f"{contexto}: coordenadas inesperadas: {texto!r}") from exc
+    raise EstacionInvalidaError(f"{contexto}: coordenadas inesperadas: {texto!r}")
+
+
+def _slug_galicia(nombre):
+    texto = _RE_PREFIJO_ESTACION.sub("", nombre)
+    sin_tildes = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode("ascii")
+    slug = re.sub(r"[^a-z0-9]+", "-", sin_tildes.lower()).strip("-")
+    if not slug:
+        raise EstacionInvalidaError(f"Estación de Galicia sin código resoluble: {nombre!r}")
+    return slug
+
+
+def recolectar_estaciones_galicia(origen, *, capturado_en):
+    """Estaciones de Galicia desde el CSV de abertos.xunta.gal (CC BY-SA 4.0).
+
+    La fuente no publica operador ni código de centro (el ``id`` sale del nombre),
+    falta el teléfono en algunas estaciones y la cita previa es la URL de cada fila.
+    El CSV viene en latin-1 y usa punto y coma como separador.
+    """
+    capturado = _validar_capturado(capturado_en)
+    lector = csv.DictReader(io.StringIO(_leer_csv(origen, "latin-1")), delimiter=";")
+    faltan = [c for c in _CAMPOS_GALICIA if c not in (lector.fieldnames or [])]
+    if faltan:
+        raise EstacionInvalidaError(f"CSV de Galicia sin columnas {faltan}")
+    estaciones = []
+    for idx, fila in enumerate(lector):
+        if not any((v or "").strip() for v in fila.values() if isinstance(v, str)):
+            continue
+        datos = _fila_csv(fila, _CAMPOS_GALICIA, f"Fila {idx}")
+        provincia = datos["PROVINCIA"]
+        if provincia not in _PROVINCIAS_GALICIA:
+            raise EstacionInvalidaError(f"Fila {idx}: provincia inesperada: {provincia!r}")
+        lat, lon = _coordenadas_galicia(datos["COORDENADAS GMAPS"], f"Fila {idx}")
+        nombre = datos["NOME DA ESTACIÓN"]
+        telefono = " ".join((fila.get("TELÉFONO") or "").split()) or None
+        estacion = _nueva_estacion(
+            f"es-ga-itv-{_slug_galicia(nombre)}", nombre, None, datos["ENDEREZO"],
+            datos["CÓDIGO POSTAL"], datos["CONCELLO"], provincia, "Galicia", telefono,
+            FUENTE_URL_GALICIA, capturado)
+        estacion["lat"], estacion["lon"] = lat, lon
+        estacion["url_cita"] = datos["SOLICITUDE DE CITA PREVIA"]
+        estaciones.append(estacion)
+    return _validar_y_ordenar(estaciones)
+
+
+def recolectar_estaciones_rioja(origen, *, capturado_en):
+    """Estaciones de La Rioja desde el GeoJSON del WFS oficial (CC BY 4.0).
+
+    La fuente publica código de estación, operador, dirección, municipio y punto
+    geográfico; no publica teléfono ni código postal.
+    """
+    capturado = _validar_capturado(capturado_en)
+    try:
+        datos = json.loads(_cargar_html(origen))
+    except json.JSONDecodeError as exc:
+        raise EstacionInvalidaError(f"GeoJSON de La Rioja ilegible: {exc}") from exc
+    elementos = datos.get("features") if isinstance(datos, dict) else None
+    if not isinstance(elementos, list) or not elementos:
+        raise EstacionInvalidaError("El GeoJSON de La Rioja no trae estaciones")
+    estaciones = []
+    for idx, elemento in enumerate(elementos):
+        propiedades = elemento.get("properties") if isinstance(elemento, dict) else None
+        geometria = elemento.get("geometry") if isinstance(elemento, dict) else None
+        if not isinstance(propiedades, dict) or not isinstance(geometria, dict):
+            raise EstacionInvalidaError(f"Elemento {idx} de La Rioja sin propiedades o geometría")
+        coordenadas = geometria.get("coordinates")
+        if (geometria.get("type") != "Point" or not isinstance(coordenadas, list)
+                or len(coordenadas) < 2):
+            raise EstacionInvalidaError(f"Elemento {idx} de La Rioja sin punto geográfico")
+        codigo = propiedades.get("Estacion")
+        if isinstance(codigo, bool) or not isinstance(codigo, int):
+            raise EstacionInvalidaError(f"Elemento {idx} de La Rioja sin código de estación")
+        contexto = f"Estación {codigo} de La Rioja"
+        estacion = _nueva_estacion(
+            f"es-ri-{codigo}", f"ITV {codigo}",
+            _campo_texto(propiedades, "Nombre", "operador", contexto),
+            _campo_texto(propiedades, "Direccion", "dirección", contexto), None,
+            _campo_texto(propiedades, "Municipio", "municipio", contexto), "La Rioja",
+            "La Rioja", None, FUENTE_URL_LA_RIOJA, capturado)
+        estacion["lat"] = round(float(coordenadas[1]), 6)
+        estacion["lon"] = round(float(coordenadas[0]), 6)
+        estaciones.append(estacion)
+    return _validar_y_ordenar(estaciones)
+
+
+# ---------------------------------------------------------------------------
 # Cobertura, manifiesto de fuentes y dataset publicado
 # ---------------------------------------------------------------------------
 
@@ -937,12 +1055,16 @@ CAMPOS_ESTACION_OBLIGATORIOS = (
 )
 _SIN_LISTADO = "Sin listado oficial de estaciones ITV reutilizable en el portal de datos abiertos"
 _SIN_LISTADO_LOCAL = "Sin listado oficial de estaciones ITV reutilizable localizado"
-_LICENCIA_AECA = ("Directorio AECA-ITV: sin licencia de reutilización "
-                  "(pendiente de sustituir por fuente oficial)")
+_SIN_LISTADO_AUTONOMICO = (
+    "Sin listado oficial reutilizable: la página autonómica de ITV no declara "
+    "condiciones de reutilización"
+)
 # id: (comunidad, licencia o None, motivo si no hay listado oficial reutilizable)
 COMUNIDADES = {
     "es-an": ("Andalucía", None, _SIN_LISTADO), "es-ar": ("Aragón", "CC BY 4.0", None),
-    "es-as": ("Asturias", _LICENCIA_AECA, None), "es-cb": ("Cantabria", _LICENCIA_AECA, None),
+    "es-as": ("Asturias", None, _SIN_LISTADO_AUTONOMICO),
+    "es-cb": ("Cantabria", None,
+              "Portal oficial con licencia CC BY 3.0 ES, pero sin listado de estaciones publicado"),
     "es-ce": ("Ceuta", None, _SIN_LISTADO_LOCAL),
     "es-cl": ("Castilla y León", "CC BY 4.0", None),
     "es-cm": ("Castilla-La Mancha", "CC BY-SA 3.0 ES", None),
@@ -952,8 +1074,10 @@ COMUNIDADES = {
     "es-ct": ("Cataluña", "Condiciones de uso de los datos abiertos de la Generalitat", None),
     "es-ex": ("Extremadura", ("Documento oficial de la Junta de Extremadura; "
                               "sin licencia explícita de reutilización"), None),
-    "es-ga": ("Galicia", _LICENCIA_AECA, None), "es-nc": ("Navarra", _LICENCIA_AECA, None),
-    "es-pv": ("País Vasco", _LICENCIA_AECA, None), "es-ri": ("La Rioja", _LICENCIA_AECA, None),
+    "es-ga": ("Galicia", "CC BY-SA 4.0", None),
+    "es-nc": ("Navarra", None, _SIN_LISTADO_AUTONOMICO),
+    "es-pv": ("País Vasco", None, _SIN_LISTADO_AUTONOMICO),
+    "es-ri": ("La Rioja", "CC BY 4.0", None),
     "es-ib": ("Illes Balears", None, ("Sin listado oficial reutilizable localizado "
                                       "(el portal de datos abiertos no responde)")),
     "es-mc": ("Región de Murcia", None, _SIN_LISTADO),
@@ -962,8 +1086,8 @@ COMUNIDADES = {
     "es-vc": ("Comunitat Valenciana", "CC BY", None),
 }
 # Fuentes que el manifiesto debe declarar y que el recolector llama siempre.
-FUENTES_MANIFIESTO = ("cataluna", "aeca", "castilla_leon", "castilla_la_mancha", "madrid",
-                      "aragon", "valencia", "extremadura")
+FUENTES_MANIFIESTO = ("cataluna", "castilla_leon", "castilla_la_mancha", "madrid", "aragon",
+                      "valencia", "extremadura", "galicia", "rioja")
 
 
 def construir_cobertura(estaciones):
@@ -1053,8 +1177,6 @@ def recolectar_desde_manifiesto(origen):
         return Path(valor) if Path(valor).is_absolute() else ruta.parent / valor
 
     estaciones = []
-    estaciones += recolectar_estaciones_aeca(camino("aeca", 0), camino("aeca", 1),
-                                             capturado_en=capturado)
     for nombre, recolectar in (
         ("cataluna", recolectar_estaciones),
         ("castilla_leon", recolectar_estaciones_castilla_leon),
@@ -1063,6 +1185,8 @@ def recolectar_desde_manifiesto(origen):
         ("aragon", recolectar_estaciones_aragon),
         ("valencia", recolectar_estaciones_valencia),
         ("extremadura", recolectar_estaciones_extremadura),
+        ("galicia", recolectar_estaciones_galicia),
+        ("rioja", recolectar_estaciones_rioja),
     ):
         estaciones += recolectar(camino(nombre), capturado_en=capturado)
     ids = [estacion["id"] for estacion in estaciones]

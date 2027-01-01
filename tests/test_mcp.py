@@ -155,13 +155,13 @@ def test_estaciones_cerca_por_codigo_postal_conocido():
 
 
 def test_estaciones_cerca_por_coordenadas():
-    resultado = itv_estaciones_cerca(lat=43.5031, lon=-5.66744, limite=1)
+    resultado = itv_estaciones_cerca(lat=43.490683, lon=-8.1964, limite=1)
 
     assert resultado["total"] == 1
     estacion = resultado["estaciones"][0]
-    assert estacion["id"] == "es-as-itv-granda-gijon"
+    assert estacion["id"] == "es-ga-itv-ferrol"
     assert estacion["distancia_km"] == 0.0
-    assert _es_url(resultado["fuente_url"])
+    assert resultado["fuente_url"] == estacion["fuente_url"]
 
 
 def test_comparar_precios_provincia_con_tarifas():

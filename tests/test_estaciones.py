@@ -21,7 +21,9 @@ from itv_es.data.estaciones import (
     recolectar_estaciones_castilla_la_mancha,
     recolectar_estaciones_castilla_leon,
     recolectar_estaciones_extremadura,
+    recolectar_estaciones_galicia,
     recolectar_estaciones_madrid,
+    recolectar_estaciones_rioja,
     recolectar_estaciones_valencia,
     serializar_dataset,
     validar_dataset,
@@ -42,8 +44,17 @@ AECA_CAPTURADO = "2027-01-01"
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 PARTE_3_CAPTURADO = "2027-01-01"
 
-# Comunidades que cubre la parte 2 del dataset.
-COMUNIDADES_PARTE_2 = ("Asturias", "Cantabria", "Galicia", "La Rioja", "Navarra", "País Vasco")
+# Comunidades que salieron de AECA en la parte 2 y tienen fuente oficial.
+COMUNIDADES_PARTE_2 = ("Galicia", "La Rioja")
+CONTEO_PARTE_2 = {"Galicia": 26, "La Rioja": 8}
+FUENTE_PREFIJO_PARTE_2 = {
+    "Galicia": "https://abertos.xunta.gal/",
+    "La Rioja": "https://datos.gob.es/es/catalogo/a17002943-estaciones-itv-autorizadas",
+}
+# Comunidades ex-AECA que se retiran por no tener fuente oficial reutilizable.
+COMUNIDADES_EX_AECA_SIN_FUENTE = ("Asturias", "Cantabria", "Navarra", "País Vasco")
+GALICIA = FIXTURES_DIR / "itv_galicia" / "estaciones.csv"
+RIOJA = FIXTURES_DIR / "itv_rioja" / "estaciones.geojson"
 
 # Estaciones que publica el índice de AECA por comunidad en la fecha de captura.
 CONTEO_AECA = {
@@ -314,7 +325,7 @@ def test_dataset_esquema_y_orden():
     # Un registro por línea, sin sangrado.
     assert len(lineas) == len(registros) + 2
     assert len(registros) == (
-        sum(CONTEO_AECA.values())
+        sum(CONTEO_PARTE_2.values())
         + sum(CONTEO_PARTE_3.values())
         + sum(CONTEO_PARTE_3_FINAL.values())
     )
@@ -325,26 +336,26 @@ def test_dataset_esquema_y_orden():
             assert registro[campo] not in (None, "")
         comunidad = registro["comunidad_autonoma"]
         assert comunidad in (*COMUNIDADES_PARTE_2, *COMUNIDADES_PARTE_3, *PARTE_3_FINAL)
-        if comunidad in COMUNIDADES_PARTE_2:
-            assert registro["fuente_url"].startswith("https://www.aeca-itv.com/map-location/")
-        else:
-            assert not registro["fuente_url"].startswith("https://www.aeca-itv.com/")
-            prefijo = {**FUENTE_PREFIJO_PARTE_3, **FUENTE_PREFIJO_FINAL}[comunidad]
-            assert registro["fuente_url"].startswith(prefijo)
+        assert "aeca-itv.com" not in registro["fuente_url"]
+        prefijo = {**FUENTE_PREFIJO_PARTE_2, **FUENTE_PREFIJO_PARTE_3,
+                   **FUENTE_PREFIJO_FINAL}[comunidad]
+        assert registro["fuente_url"].startswith(prefijo)
 
     ids = [registro["id"] for registro in registros]
     assert ids == sorted(ids)
     assert len(set(ids)) == len(ids)
-    conteo = Counter(CONTEO_AECA)
+    conteo = Counter(CONTEO_PARTE_2)
     conteo.update(CONTEO_PARTE_3)
     conteo.update(CONTEO_PARTE_3_FINAL)
     assert Counter(registro["comunidad_autonoma"] for registro in registros) == conteo
 
-    # El fichero incluye, byte a byte, los registros que produce el módulo.
+    # El fichero incluye, byte a byte, los registros de las fuentes oficiales.
     lineas_registros = {linea.rstrip(",") for linea in lineas[1:-1]}
-    estaciones = recolectar_estaciones_aeca(
-        AECA_INDICE, AECA_FICHAS, capturado_en=registros[0]["capturado_en"]
-    )
+    capturado = registros[0]["capturado_en"]
+    estaciones = [
+        *recolectar_estaciones_galicia(GALICIA, capturado_en=capturado),
+        *recolectar_estaciones_rioja(RIOJA, capturado_en=capturado),
+    ]
     for estacion in estaciones:
         linea = json.dumps(estacion, ensure_ascii=False, separators=(",", ":"))
         assert linea in lineas_registros
@@ -421,7 +432,8 @@ def test_aeca_usa_los_campos_reales_de_la_fuente():
 
 DATOS = Path(__file__).resolve().parents[1] / "src" / "itv_es" / "data"
 MANIFIESTO = FIXTURES_DIR / "fuentes.json"
-COMUNIDADES_AUSENTES = {"Andalucía", "Canarias", "Ceuta", "Illes Balears", "Melilla",
+COMUNIDADES_AUSENTES = {"Andalucía", "Asturias", "Canarias", "Cantabria", "Ceuta",
+                        "Illes Balears", "Melilla", "Navarra", "País Vasco",
                         "Región de Murcia"}
 
 
@@ -500,6 +512,7 @@ def test_manifiesto_llama_a_todas_las_fuentes():
     for comunidad, (_, _, _, esperadas, _) in PARTE_3_FINAL.items():
         assert comunidades[comunidad] == esperadas
     assert comunidades["Castilla-La Mancha"] == 6 and comunidades["Aragón"] == 6
+    assert {c: comunidades[c] for c in COMUNIDADES_PARTE_2} == CONTEO_PARTE_2
     ids = [e["id"] for e in estaciones]
     assert ids == sorted(ids) and len(set(ids)) == len(ids)
     validar_dataset(estaciones, construir_cobertura(estaciones))
@@ -527,3 +540,56 @@ def test_validar_dataset_detecta_dataset_invalido():
     sin_motivo = [dict(e, motivo=None) if not e["incluida"] else e for e in cobertura]
     with pytest.raises(EstacionInvalidaError, match="motivo"):
         validar_dataset(estaciones, sin_motivo)
+
+
+def test_galicia_y_rioja_usan_campos_reales_de_su_fuente():
+    cabecera = GALICIA.read_bytes().decode("latin-1").splitlines()[0].split(";")
+    assert cabecera == [
+        "NOME DA ESTACIÓN", "ENDEREZO", "CONCELLO", "CÓDIGO POSTAL", "PROVINCIA", "TELÉFONO",
+        "HORARIO", "SOLICITUDE DE CITA PREVIA", "CORREO ELECTRÓNICO", "COORDENADAS GMAPS"]
+
+    galicia = {
+        e["id"]: e for e in recolectar_estaciones_galicia(GALICIA, capturado_en=PARTE_3_CAPTURADO)
+    }
+    assert len(galicia) == CONTEO_PARTE_2["Galicia"]
+    assert galicia["es-ga-itv-coruna-sabon"]["provincia"] == "A Coruña"
+    # 43° 18.856' en grados y minutos decimales; Nigrán publica decimales directos.
+    assert galicia["es-ga-itv-espirito-santo"]["lat"] == 43.314267
+    assert galicia["es-ga-itv-nigran"]["lat"] == 42.135887
+    assert galicia["es-ga-itv-nigran"]["lon"] == -8.788971
+    assert galicia["es-ga-itv-nigran"]["telefono"] is None  # la fuente no lo publica
+    assert galicia["es-ga-itv-allo"]["url_cita"].startswith("https://www.sycitv.com/")
+    assert all(e["operador"] is None for e in galicia.values())  # no publicado
+    assert all(e["fuente_url"].startswith(FUENTE_PREFIJO_PARTE_2["Galicia"])
+               for e in galicia.values())
+
+    propiedades = json.loads(RIOJA.read_text(encoding="utf-8"))["features"][0]["properties"]
+    assert {"Identificador", "Estacion", "Nombre", "Direccion", "Municipio"} <= set(propiedades)
+    rioja = {
+        e["id"]: e for e in recolectar_estaciones_rioja(RIOJA, capturado_en=PARTE_3_CAPTURADO)
+    }
+    assert len(rioja) == CONTEO_PARTE_2["La Rioja"]
+    assert rioja["es-ri-2602"]["municipio"] == "Santo Domingo de la Calzada"
+    assert rioja["es-ri-2602"]["operador"] == "OCA INSPECCION TECNICA DE VEHICULOS, S.A."
+    assert rioja["es-ri-2602"]["lat"] == 42.4437 and rioja["es-ri-2602"]["lon"] == -2.9663
+    assert rioja["es-ri-2602"]["codigo_postal"] is None  # la fuente no lo publica
+    assert rioja["es-ri-2602"]["telefono"] is None
+    assert all(e["fuente_url"] == FUENTE_PREFIJO_PARTE_2["La Rioja"] for e in rioja.values())
+
+
+def test_ningun_registro_publicado_menciona_aeca():
+    texto = DATASET.read_text(encoding="utf-8")
+    assert "aeca-itv.com" not in texto.lower()
+    for registro in json.loads(texto):
+        assert "aeca-itv.com" not in json.dumps(registro, ensure_ascii=False).lower()
+
+
+def test_comunidad_excluida_devuelve_lista_vacia_sin_filtrar_la_fuente_retirada():
+    from itv_es.mcp_server import itv_estaciones_cerca
+
+    publicadas = {e["comunidad_autonoma"] for e in json.loads(DATASET.read_text("utf-8"))}
+    for comunidad in COMUNIDADES_EX_AECA_SIN_FUENTE:
+        assert comunidad not in publicadas
+        resultado = itv_estaciones_cerca(provincia=comunidad, limite=50)
+        assert resultado["estaciones"] == [] and resultado["total"] == 0
+        assert "aeca-itv.com" not in json.dumps(resultado, ensure_ascii=False).lower()
