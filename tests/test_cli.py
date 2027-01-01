@@ -6,7 +6,7 @@ from datetime import date
 import pytest
 
 from itv_es import mcp_server
-from itv_es.cli import main
+from itv_es.cli import build_parser, main
 from itv_es.core.estado import resumen
 
 
@@ -212,6 +212,40 @@ def test_mcp_pasa_transporte_y_puerto_al_servidor(capsys, monkeypatch):
         ["--transport", "stdio", "--port", "8765"],
         ["--transport", "streamable-http", "--port", "9000"],
     ]
+
+
+def test_web_help_muestra_host_y_port_por_defecto(capsys):
+    args = build_parser().parse_args(["web"])
+    assert args.host == "127.0.0.1"
+    assert args.port == 8080
+    with pytest.raises(SystemExit) as exc:
+        main(["web", "--help"])
+    assert exc.value.code == 0
+    ayuda = capsys.readouterr().out
+    assert "--host" in ayuda and "127.0.0.1" in ayuda
+    assert "--port" in ayuda and "8080" in ayuda
+
+
+def test_web_arranca_servidor_e_imprime_url(capsys, monkeypatch):
+    import itv_es.web as web
+
+    creados = []
+
+    class ServidorFalso:
+        def __init__(self, host, puerto):
+            self.server_address = (host, puerto)
+            creados.append((host, puerto))
+
+        def serve_forever(self):
+            raise KeyboardInterrupt
+
+        def server_close(self):
+            pass
+
+    monkeypatch.setattr(web, "ServidorWeb", ServidorFalso)
+    assert main(["web", "--port", "8099"]) == 0
+    assert creados == [("127.0.0.1", 8099)]
+    assert "http://127.0.0.1:8099/" in capsys.readouterr().out
 
 
 def test_table_global_y_por_subcomando_muestran_tabla_legible(capsys):

@@ -2,12 +2,15 @@
 
 import http.client
 import json
+import socket
 import threading
+import time
 from urllib.parse import urlencode
 
 import pytest
 
 from itv_es import __version__
+from itv_es.cli import main
 from itv_es.web.server import ServidorWeb, build_handler
 
 
@@ -129,3 +132,29 @@ def test_raiz_incluye_css_responsive_y_tema_oscuro(servidor):
     assert "@media (prefers-color-scheme: dark)" in html
     assert "@media (max-width: 480px)" in html
     assert ":focus-visible" in html
+
+
+def _puerto_libre():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def test_cli_web_sirve_html_y_api_estado():
+    puerto = _puerto_libre()
+    hilo = threading.Thread(target=main, args=(["web", "--port", str(puerto)],), daemon=True)
+    hilo.start()
+    estado, tipo, cuerpo = None, None, None
+    for _ in range(100):
+        try:
+            estado, tipo, cuerpo = _get(puerto, "/")
+            break
+        except OSError:
+            time.sleep(0.05)
+    assert estado == 200, "el servidor web no arrancó a tiempo"
+    assert tipo == "text/html; charset=utf-8"
+    assert "¿Cuándo me toca la ITV?" in cuerpo.decode("utf-8")
+    estado_api, tipo_api, datos = _get_json(puerto, "/api/estado")
+    assert estado_api == 200
+    assert tipo_api == "application/json; charset=utf-8"
+    assert datos["ok"] is True

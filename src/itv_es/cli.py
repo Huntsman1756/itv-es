@@ -211,6 +211,21 @@ def _cmd_mcp(args: argparse.Namespace) -> int:
     return _servidor_mcp().main(["--transport", args.transport, "--port", str(args.port)])
 
 
+def _cmd_web(args: argparse.Namespace) -> int:
+    from itv_es.web import ServidorWeb
+
+    servidor = ServidorWeb(args.host, args.port)
+    host, puerto = servidor.server_address[:2]
+    print(f"Visor web de itv-es en http://{host}:{puerto}/ (Ctrl+C para salir)", flush=True)
+    try:
+        servidor.serve_forever()
+    except KeyboardInterrupt:
+        print("\nVisor web detenido.")
+    finally:
+        servidor.server_close()
+    return 0
+
+
 def _cmd_datos(args: argparse.Namespace) -> int:
     directorio = Path(getattr(args, "datos", None) or DIRECTORIO_DATOS)
     try:
@@ -272,6 +287,16 @@ def _puerto(valor: str) -> int:
         raise argparse.ArgumentTypeError(f"puerto inválido: {valor!r}") from None
     if not 1 <= puerto <= 65535:
         raise argparse.ArgumentTypeError("el puerto debe estar entre 1 y 65535")
+    return puerto
+
+
+def _puerto_web(valor: str) -> int:
+    try:
+        puerto = int(valor)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"puerto inválido: {valor!r}") from None
+    if not 0 <= puerto <= 65535:
+        raise argparse.ArgumentTypeError("el puerto debe estar entre 0 y 65535")
     return puerto
 
 
@@ -406,6 +431,22 @@ def build_parser() -> argparse.ArgumentParser:
         default=8765,
         help="Puerto de escucha en streamable-http (por defecto 8765).",
     )
+    web = subcomandos.add_parser(
+        "web",
+        parents=[tabla],
+        help="Arranca el visor web local (HTML y API JSON en localhost).",
+    )
+    web.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="Host de escucha (por defecto 127.0.0.1).",
+    )
+    web.add_argument(
+        "--port",
+        type=_puerto_web,
+        default=8080,
+        help="Puerto de escucha, 0 para uno efímero (por defecto 8080).",
+    )
     datos = subcomandos.add_parser("datos", help="Valida o regenera el dataset de estaciones ITV.")
     acciones = datos.add_subparsers(dest="accion")
     validar = acciones.add_parser("validar", help="Valida estaciones.json y cobertura.json.")
@@ -434,6 +475,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_estado(args)
     if args.comando == "mcp":
         return _cmd_mcp(args)
+    if args.comando == "web":
+        return _cmd_web(args)
     if args.comando == "datos":
         return _cmd_datos(args)
     parser.print_help()
