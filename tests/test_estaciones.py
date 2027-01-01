@@ -1,4 +1,5 @@
 import json
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -8,13 +9,37 @@ from itv_es.data.estaciones import (
     COMUNIDAD_AUTONOMA_CATALUNA,
     FUENTE_URL_CATALUNA,
     EstacionInvalidaError,
+    extraer_fichas,
+    extraer_marcadores,
     recolectar_estaciones,
+    recolectar_estaciones_aeca,
+    serializar_dataset,
 )
 
 FIXTURES = Path(__file__).parent / "fixtures" / "itv_cataluna"
 FIXTURE = FIXTURES / "estaciones.json"
 CORRUPTO = FIXTURES / "corrupto.json"
 CAPTURADO_EN = "2026-12-31"
+
+DATASET = Path(__file__).resolve().parents[1] / "src" / "itv_es" / "data" / "estaciones.json"
+
+AECA = Path(__file__).parent / "fixtures" / "itv_aeca"
+AECA_INDICE = AECA / "indice.html"
+AECA_FICHAS = AECA / "fichas.html"
+AECA_CAPTURADO = "2027-01-01"
+
+# Comunidades que cubre la parte 2 del dataset.
+COMUNIDADES_PARTE_2 = ("Asturias", "Cantabria", "Galicia", "La Rioja", "Navarra", "País Vasco")
+
+# Estaciones que publica el índice de AECA por comunidad en la fecha de captura.
+CONTEO_AECA = {
+    "Galicia": 26,
+    "Asturias": 10,
+    "Cantabria": 9,
+    "País Vasco": 12,
+    "Navarra": 10,
+    "La Rioja": 9,
+}
 
 CAMPOS = [
     "id",
@@ -190,3 +215,117 @@ def test_falla_sin_coordenada_o_telefono():
     assert "B03" in mensaje
     assert "índice 1" in mensaje
     assert "tel_atenc_public" in mensaje
+
+
+def test_idempotencia_aeca():
+    primera = serializar_dataset(
+        recolectar_estaciones_aeca(AECA_INDICE, AECA_FICHAS, capturado_en=AECA_CAPTURADO)
+    )
+    segunda = serializar_dataset(
+        recolectar_estaciones_aeca(
+            AECA_INDICE.read_text(encoding="utf-8"),
+            AECA_FICHAS.read_text(encoding="utf-8"),
+            capturado_en=AECA_CAPTURADO,
+        )
+    )
+    assert primera == segunda
+
+    estaciones = json.loads(primera)
+    assert len(estaciones) == len(AECA_FICHAS.read_text(encoding="utf-8").splitlines())
+    ids = [estacion["id"] for estacion in estaciones]
+    assert ids == sorted(ids)
+    assert len(set(ids)) == len(ids)
+    assert {estacion["comunidad_autonoma"] for estacion in estaciones} == set(CONTEO_AECA)
+
+    # El orden de las fichas no altera la salida.
+    bloques = AECA_FICHAS.read_text(encoding="utf-8").splitlines()
+    invertidas = serializar_dataset(
+        recolectar_estaciones_aeca(
+            AECA_INDICE, "\n".join(reversed(bloques)), capturado_en=AECA_CAPTURADO
+        )
+    )
+    assert invertidas == primera
+
+    por_id = {estacion["id"]: estacion for estacion in estaciones}
+    # Sin addressRegion la provincia sale del código postal publicado.
+    assert por_id["es-pv-itv-zarautz"]["provincia"] == "Guipúzcoa"
+    assert por_id["es-nc-itv-huarte"]["provincia"] == "Navarra"
+    # AECA publica addressRegion = Asturias para esta estación de Cantabria.
+    assert por_id["es-cb-itv-maliano"]["provincia"] == "Cantabria"
+    assert por_id["es-cb-itv-maliano"]["codigo_postal"] == "39600"
+
+
+def test_dataset_esquema_y_orden():
+    lineas = DATASET.read_text(encoding="utf-8").splitlines()
+    assert lineas[0] == "[" and lineas[-1] == "]"
+    registros = [json.loads(linea.rstrip(",")) for linea in lineas[1:-1]]
+    # Un registro por línea, sin sangrado.
+    assert len(lineas) == len(registros) + 2
+    assert len(registros) == sum(CONTEO_AECA.values())
+
+    for registro in registros:
+        assert list(registro) == CAMPOS
+        for campo in (
+            "id",
+            "nombre",
+            "municipio",
+            "provincia",
+            "comunidad_autonoma",
+            "fuente_url",
+            "capturado_en",
+        ):
+            assert registro[campo] not in (None, "")
+        assert registro["comunidad_autonoma"] in COMUNIDADES_PARTE_2
+        assert registro["fuente_url"].startswith("https://www.aeca-itv.com/map-location/")
+
+    ids = [registro["id"] for registro in registros]
+    assert ids == sorted(ids)
+    assert len(set(ids)) == len(ids)
+    assert Counter(registro["comunidad_autonoma"] for registro in registros) == Counter(CONTEO_AECA)
+
+    # El fichero incluye, byte a byte, los registros que produce el módulo.
+    lineas_registros = {linea.rstrip(",") for linea in lineas[1:-1]}
+    estaciones = recolectar_estaciones_aeca(
+        AECA_INDICE, AECA_FICHAS, capturado_en=registros[0]["capturado_en"]
+    )
+    for estacion in estaciones:
+        linea = json.dumps(estacion, ensure_ascii=False, separators=(",", ":"))
+        assert linea in lineas_registros
+
+
+def test_aeca_falla_si_falta_la_ficha_o_cambia_el_formato():
+    indice = AECA_INDICE.read_text(encoding="utf-8")
+    fichas = AECA_FICHAS.read_text(encoding="utf-8")
+
+    # El índice publica una estación cuya ficha no llega: no se publica a medias.
+    sin_ultima = "\n".join(fichas.splitlines()[:-1])
+    with pytest.raises(EstacionInvalidaError, match="sin ficha"):
+        recolectar_estaciones_aeca(indice, sin_ultima, capturado_en=AECA_CAPTURADO)
+
+    # Código postal de otra comunidad autónoma que la etiqueta del índice.
+    cp_ajeno = fichas.replace('"postalCode":"32500"', '"postalCode":"39600"')
+    assert cp_ajeno != fichas
+    with pytest.raises(EstacionInvalidaError, match="no pertenece a"):
+        recolectar_estaciones_aeca(indice, cp_ajeno, capturado_en=AECA_CAPTURADO)
+
+    # La fuente cambia de formato.
+    with pytest.raises(EstacionInvalidaError, match="MapifyPro"):
+        recolectar_estaciones_aeca("<html></html>", fichas, capturado_en=AECA_CAPTURADO)
+    with pytest.raises(EstacionInvalidaError, match="LocalBusiness"):
+        recolectar_estaciones_aeca(indice, "<html></html>", capturado_en=AECA_CAPTURADO)
+    with pytest.raises(EstacionInvalidaError, match="fecha ISO"):
+        recolectar_estaciones_aeca(indice, fichas, capturado_en="ayer")
+
+
+def test_aeca_usa_los_campos_reales_de_la_fuente():
+    # Claves reales del JSON-LD y del índice de AECA: un fixture con otro
+    # nombre de campo estaría mal (lección del repo #18).
+    nodo = extraer_fichas(AECA_FICHAS)[0]
+    assert {"name", "telephone", "address", "geo", "parentOrganization", "url"} <= set(nodo)
+    assert {"streetAddress", "postalCode", "addressLocality", "addressRegion"} <= set(nodo["address"])
+    assert {"latitude", "longitude"} <= set(nodo["geo"])
+    assert {"name"} <= set(nodo["parentOrganization"])
+
+    marcador = extraer_marcadores(AECA_INDICE)[0]
+    assert {"post_name", "post_title", "data_tags", "pin_city"} <= set(marcador)
+    assert "63" in marcador["data_tags"]  # etiqueta de Galicia en el filtro del índice
