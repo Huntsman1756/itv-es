@@ -313,4 +313,5 @@ def test_qa_trazabilidad_fuente_url():
     assert _es_url(comparativa["fuente_url"])
     assert _es_url(comparativa["procedencia"]["local"]["fuente_url"])
     assert _es_url(comparativa["procedencia"]["vecina_mas_barata"]["fuente_url"])
-    assert _es_url(comparativa["estacion_cercana"]["fuente_url"])
+    assert comparativa["estacion_cercana"] is None
+    assert _es_url(comparativa["estacion_provincia"]["fuente_url"])

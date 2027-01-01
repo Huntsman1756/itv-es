@@ -271,14 +271,38 @@ def test_precios_comunidad_desconocida_es_error_con_disponibles(capsys):
 
 
 def test_comparar_devuelve_vecinas_y_ahorro(capsys):
-    datos = _json(capsys, ["comparar", "--provincia", "Valencia", "--tipo", "turismo_gasolina"])
-    assert datos["provincia"] == "Valencia"
+    datos = _json(capsys, ["comparar", "--provincia", "Segovia", "--tipo", "turismo_gasolina"])
+    assert datos["provincia"] == "Segovia"
     assert datos["tipo_vehiculo"] == "turismo_gasolina"
-    assert datos["precio_local"] == pytest.approx(30.82)
-    assert datos["vecinas"]
+    assert datos["precio_local"] == pytest.approx(37.71)
+    assert [vecina["provincia"] for vecina in datos["vecinas"]] == ["Guadalajara"]
     assert {"provincia", "comunidad", "precio", "ahorro"} <= set(datos["vecinas"][0])
+    assert datos["vecinas"][0]["ahorro"] == pytest.approx(6.2)
+    assert datos["vecinas_mas_caras"] == []
+    assert datos["estacion_cercana"] is None
+    assert datos["estacion_provincia"]["provincia"] == "Guadalajara"
+    assert "no incluyen el coste del desplazamiento" in datos["explicacion"]
+    assert "no incluyen IVA/IGIC" in datos["explicacion"]
     assert datos["explicacion"]
     assert datos["fuente_url"].startswith("https://")
+
+
+def test_comparar_guadalajara_no_muestra_mas_caras_como_baratas(capsys):
+    datos = _json(
+        capsys, ["comparar", "--provincia", "Guadalajara", "--tipo", "turismo_diesel"]
+    )
+    assert datos["vecinas"] == []
+    assert datos["vecina_mas_barata"] is None
+    assert datos["ahorro_estimado"] == 0.0
+    assert "ya es la más barata de la zona" in datos["explicacion"]
+    caras = {vecina["provincia"] for vecina in datos["vecinas_mas_caras"]}
+    assert {"Segovia", "Soria", "Teruel"} <= caras
+    assert all(vecina["precio"] > datos["precio_local"]
+               for vecina in datos["vecinas_mas_caras"])
+    assert all(vecina["estacion_cercana"] is None
+               for vecina in datos["vecinas_mas_caras"])
+    assert all(vecina["estacion_provincia"] is not None
+               for vecina in datos["vecinas_mas_caras"])
 
 
 def test_comparar_provincia_con_errata_sugiere_provincia(capsys):
@@ -363,10 +387,15 @@ def test_table_global_y_por_subcomando_muestran_tabla_legible(capsys):
     assert "fecha_proxima" in tabla_cuando
     assert "tramo" in tabla_cuando
 
-    assert main(["--table", "comparar", "--provincia", "Valencia", "--tipo", "moto"]) == 0
+    assert main(["--table", "comparar", "--provincia", "Segovia", "--tipo", "moto"]) == 0
     tabla_comparar = capsys.readouterr().out
     assert "vecinas (" in tabla_comparar
     assert "AHORRO" in tabla_comparar
+
+    assert main(["--table", "comparar", "--provincia", "Guadalajara", "--tipo", "moto"]) == 0
+    tabla_caras = capsys.readouterr().out
+    assert "vecinas_mas_caras (" in tabla_caras
+    assert "ya es la más barata de la zona" in tabla_caras
 
     assert main(["--table", "precios", "--provincia", "Madrid"]) == 0
     tabla_precios = capsys.readouterr().out

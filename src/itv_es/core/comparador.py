@@ -3,8 +3,8 @@
 ``comparar`` resuelve una provincia o un código postal, busca la tarifa de su
 comunidad en el dataset de ``itv_es.data.tarifas`` y la compara con las tarifas
 de las provincias que limitan con la consultada: devuelve el precio local, las
-provincias limítrofes ordenadas de más barata a más cara, el ahorro estimado en
-euros, la estación más cercana de la provincia vecina más barata (con
+provincias vecinas más baratas, las más caras por separado, el ahorro estimado
+en euros, una estación de la provincia vecina más barata (con
 ``itv_es.core.busqueda``) y la procedencia de cada dato.
 
 Reglas del dueño que aplica este módulo:
@@ -286,11 +286,19 @@ def _estacion_mas_cercana(
     return {**primera, "distancia_km": None}
 
 
+def _campos_estacion(estacion: dict[str, Any] | None) -> dict[str, Any]:
+    """Separa la estación con distancia real de la que solo es de la provincia."""
+    if estacion is not None and estacion.get("distancia_km") is not None:
+        return {"estacion_cercana": estacion, "estacion_provincia": None}
+    return {"estacion_cercana": None, "estacion_provincia": estacion}
+
+
 def _procedencia(tarifa: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": tarifa["id"],
         "nombre": tarifa["nombre"],
         "regimen": tarifa["regimen"],
+        "iva_incluido": tarifa.get("iva_incluido"),
         "verificado": tarifa.get("verificado"),
         "fuente_url": tarifa["fuente_url"],
         "vigente_desde": tarifa["vigente_desde"],
@@ -310,10 +318,12 @@ def comparar(
     precio libre (Madrid, Murcia) o se quiere comparar una tarifa concreta; sin
     él se usa la tarifa regulada de la comunidad publicada en el dataset.
 
-    Devuelve ``precio_local``, ``vecinas`` (ordenadas de más barata a más cara,
-    cada una con ``precio``, ``ahorro``, ``estacion_cercana`` y ``procedencia``),
-    ``vecina_mas_barata``, ``ahorro_estimado``, ``estacion_cercana``,
-    ``procedencia`` y ``explicacion`` (texto con las reglas aplicadas).
+    Devuelve ``precio_local``, ``vecinas`` (solo las más baratas, ordenadas de
+    más barata a más cara), ``vecinas_mas_caras`` (aparte las de precio
+    superior), cada una con ``precio``, ``ahorro``, ``estacion_cercana`` o
+    ``estacion_provincia`` y ``procedencia``; ``vecina_mas_barata``,
+    ``ahorro_estimado``, ``iva_incluido``, ``estacion_cercana`` o
+    ``estacion_provincia``, ``procedencia`` y ``explicacion``.
     """
     provincia, codigo_postal = _resolver_consulta(provincia_o_cp)
     tipo = _validar_tipo(tipo_vehiculo)
@@ -333,6 +343,7 @@ def comparar(
 
     libre = tarifa_local["regimen"] == "liberalizada"
     sin_verificar = tarifa_local.get("verificado") is False
+    iva_local = bool(tarifa_local.get("iva_incluido"))
 
     if precio_local is not None:
         precio_final: float | None = precio_local
@@ -373,11 +384,17 @@ def comparar(
     if not hay_listado:
         explicacion.append(
             f"{comunidad} está {TEXTO_SIN_LISTADO} de estaciones ITV en el dataset: "
-            "no se puede señalar la estación más cercana de la provincia vecina."
+            "no se puede señalar una estación de la provincia vecina."
         )
+    explicacion.append(
+        "Los precios "
+        + ("incluyen IVA/IGIC (iva_incluido=true)" if iva_local
+           else "no incluyen IVA/IGIC (iva_incluido=false)")
+        + " y no incluyen el coste del desplazamiento."
+    )
 
     punto = _punto_referencia(provincia, codigo_postal)
-    vecinas: list[dict[str, Any]] = []
+    comparables: list[dict[str, Any]] = []
     excluidas: list[tuple[str, str, str]] = []
     for vecina in _ADYACENTES[provincia]:
         comunidad_vecina = COMUNIDAD_DE_PROVINCIA[vecina]
@@ -393,12 +410,19 @@ def comparar(
         if tarifa_vecina.get("verificado") is False:
             excluidas.append((vecina, comunidad_vecina, PALABRA_SIN_VERIFICAR))
             continue
+        if bool(tarifa_vecina.get("iva_incluido")) != iva_local:
+            excluidas.append((
+                vecina,
+                comunidad_vecina,
+                "precio con IVA distinto: no se compara un precio con IVA con otro sin IVA",
+            ))
+            continue
         precio_vecina = tarifa_vecina["precios"][tipo]
         if precio_vecina is None:
             excluidas.append((vecina, comunidad_vecina, f"sin precio para {tipo}"))
             continue
         estacion = None if not hay_listado else _estacion_mas_cercana(vecina, punto)
-        vecinas.append(
+        comparables.append(
             {
                 "provincia": vecina,
                 "comunidad": comunidad_vecina,
@@ -408,12 +432,12 @@ def comparar(
                     if permite_ahorro and precio_final is not None
                     else None
                 ),
-                "estacion_cercana": estacion,
+                **_campos_estacion(estacion),
                 "procedencia": _procedencia(tarifa_vecina),
             }
         )
 
-    vecinas.sort(
+    comparables.sort(
         key=lambda v: (
             v["precio"],
             v["estacion_cercana"]["distancia_km"]
@@ -428,32 +452,58 @@ def comparar(
             f"No se compara con {vecina} ({comunidad_vecina}): {motivo}."
         )
 
-    vecina_mas_barata = vecinas[0] if vecinas else None
-    if vecina_mas_barata is None:
-        explicacion.append("Sin provincias limítrofes de otra comunidad con tarifa comparable.")
-    elif hay_listado and punto is None:
+    if precio_final is None:
+        vecinas = comparables
+        vecinas_mas_caras = []
+    else:
+        vecinas = [v for v in comparables if v["precio"] < precio_final]
+        vecinas_mas_caras = [v for v in comparables if v["precio"] > precio_final]
+
+    if vecinas_mas_caras:
         explicacion.append(
-            f"El dataset no publica coordenadas de {provincia}: la estación de "
-            f"{vecina_mas_barata['provincia']} es la primera de su listado."
+            "Las provincias limítrofes más caras se listan aparte en "
+            "vecinas_mas_caras."
         )
 
-    ahorro: float | None = None
-    if permite_ahorro and precio_final is not None and vecina_mas_barata is not None:
-        ahorro = round(max(0.0, precio_final - vecina_mas_barata["precio"]), 2)
-        if ahorro > 0:
+    vecina_mas_barata = vecinas[0] if vecinas else None
+    if vecina_mas_barata is None:
+        if comparables:
             explicacion.append(
-                f"La provincia limítrofe más barata es {vecina_mas_barata['provincia']} "
-                f"({vecina_mas_barata['comunidad']}) a {vecina_mas_barata['precio']} €: "
-                f"ahorro estimado de {ahorro} €."
+                f"Ninguna provincia limítrofe es más barata: {provincia} ya es la "
+                "más barata de la zona."
             )
         else:
             explicacion.append(
-                f"Ninguna provincia limítrofe es más barata: {comunidad} está a "
-                f"{precio_final} € frente a los {vecina_mas_barata['precio']} € de "
-                f"{vecina_mas_barata['provincia']}; ahorro estimado 0 €."
+                "Sin provincias limítrofes de otra comunidad con tarifa comparable."
             )
-    elif permite_ahorro and precio_final is not None:
-        explicacion.append("No hay provincias limítrofes con tarifa comparable.")
+    elif hay_listado and vecina_mas_barata["estacion_provincia"] is not None:
+        sin_coords = provincia if punto is None else vecina_mas_barata["provincia"]
+        explicacion.append(
+            f"El dataset no publica coordenadas de {sin_coords}: la estación indicada "
+            f"es una estación de {vecina_mas_barata['provincia']} (la primera de su "
+            "listado), no se afirma que sea la más cercana."
+        )
+
+    ahorro: float | None = None
+    if permite_ahorro and precio_final is not None:
+        if vecina_mas_barata is not None:
+            ahorro = round(max(0.0, precio_final - vecina_mas_barata["precio"]), 2)
+            if ahorro > 0:
+                explicacion.append(
+                    f"La provincia limítrofe más barata es {vecina_mas_barata['provincia']} "
+                    f"({vecina_mas_barata['comunidad']}) a {vecina_mas_barata['precio']} €: "
+                    f"ahorro estimado de {ahorro} €."
+                )
+            else:
+                explicacion.append(
+                    f"Ninguna provincia limítrofe es más barata: {comunidad} está a "
+                    f"{precio_final} € frente a los {vecina_mas_barata['precio']} € de "
+                    f"{vecina_mas_barata['provincia']}; ahorro estimado 0 €."
+                )
+        elif comparables:
+            ahorro = 0.0
+        else:
+            explicacion.append("No hay provincias limítrofes con tarifa comparable.")
 
     return {
         "consulta": provincia_o_cp,
@@ -462,11 +512,16 @@ def comparar(
         "comunidad": comunidad,
         "tipo_vehiculo": tipo,
         "precio_local": precio_final,
+        "iva_incluido": iva_local,
         "ahorro_estimado": ahorro,
         "vecinas": vecinas,
+        "vecinas_mas_caras": vecinas_mas_caras,
         "vecina_mas_barata": vecina_mas_barata,
         "estacion_cercana": (
             vecina_mas_barata["estacion_cercana"] if vecina_mas_barata else None
+        ),
+        "estacion_provincia": (
+            vecina_mas_barata["estacion_provincia"] if vecina_mas_barata else None
         ),
         "procedencia": {
             "local": _procedencia(tarifa_local),

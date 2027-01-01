@@ -115,7 +115,34 @@ def test_comparar_devuelve_200_json(servidor):
     assert tipo == "application/json; charset=utf-8"
     assert datos["provincia"] == "Valencia"
     assert "vecinas" in datos
+    assert "vecinas_mas_caras" in datos
     assert datos["fuente_url"].startswith("https://")
+
+
+def test_comparar_guadalajara_y_segovia_en_visor(servidor):
+    query = urlencode({"provincia": "Guadalajara", "tipo_vehiculo": "turismo_diesel"})
+    estado, _tipo, datos = _get_json(servidor, f"/api/comparar?{query}")
+    assert estado == 200
+    assert datos["vecinas"] == []
+    assert datos["vecina_mas_barata"] is None
+    assert "ya es la más barata de la zona" in datos["explicacion"]
+    assert all(vecina["precio"] > datos["precio_local"]
+               for vecina in datos["vecinas_mas_caras"])
+    assert all(vecina["estacion_cercana"] is None
+               for vecina in datos["vecinas_mas_caras"])
+    assert all(vecina["estacion_provincia"] is not None
+               for vecina in datos["vecinas_mas_caras"])
+
+    query = urlencode({"provincia": "Segovia", "tipo_vehiculo": "turismo_gasolina"})
+    estado, _tipo, datos = _get_json(servidor, f"/api/comparar?{query}")
+    assert estado == 200
+    assert [vecina["provincia"] for vecina in datos["vecinas"]] == ["Guadalajara"]
+    assert datos["vecina_mas_barata"]["provincia"] == "Guadalajara"
+    assert datos["ahorro_estimado"] == 6.2
+    assert datos["estacion_cercana"] is None
+    assert datos["estacion_provincia"]["provincia"] == "Guadalajara"
+    assert "no incluyen el coste del desplazamiento" in datos["explicacion"]
+    assert "no incluyen IVA/IGIC" in datos["explicacion"]
 
 
 def test_estado_devuelve_200_json(servidor):
@@ -155,6 +182,7 @@ def test_raiz_devuelve_html_con_calculadora(servidor):
     assert "/api/cuando" in html
     assert "/api/estaciones" in html
     assert "/api/comparar" in html
+    assert "Vecinas más caras" in html
 
 
 def test_raiz_sin_recursos_ni_urls_externas(servidor):

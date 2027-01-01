@@ -7,8 +7,11 @@ Copiadas literalmente del cuerpo de la tarea madre (#5):
   y no «no hay estaciones».
 """
 
+import copy
+
 import pytest
 
+from itv_es.core import comparador
 from itv_es.core.comparador import (
     TEXTO_SIN_LISTADO,
     ProvinciaDesconocidaError,
@@ -45,11 +48,14 @@ def test_madrid_frente_a_guadalajara_toledo_segovia_con_precio_local_fijo():
     assert barata["provincia"] in {"Guadalajara", "Toledo", "Cuenca"}
     assert resultado["ahorro_estimado"] == round(40.0 - esperado_clm, 2) == 8.49
 
-    # Estación más cercana de la provincia vecina más barata y procedencia.
-    estacion = resultado["estacion_cercana"]
+    # Sin coordenadas no se afirma cercanía: es una estación de la provincia vecina.
+    assert resultado["estacion_cercana"] is None
+    estacion = resultado["estacion_provincia"]
     assert estacion is not None
     assert estacion["provincia"] == barata["provincia"]
-    assert estacion == barata["estacion_cercana"]
+    assert barata["estacion_cercana"] is None
+    assert estacion == barata["estacion_provincia"]
+    assert "no se afirma que sea la más cercana" in resultado["explicacion"]
     assert resultado["procedencia"]["local"]["id"] == "madrid"
     assert resultado["procedencia"]["vecina_mas_barata"]["id"] == "castilla-la-mancha"
     assert barata["procedencia"]["fuente_url"].startswith("https://")
@@ -131,18 +137,79 @@ def test_comunidad_sin_estaciones_responde_sin_listado_oficial(consulta):
     assert resultado["estacion_cercana"] is None
 
 
-def test_comunidad_con_coordenadas_da_estacion_vecina_mas_barata():
+def test_la_rioja_ya_es_la_mas_barata_y_las_caras_van_aparte():
     resultado = comparar("La Rioja", "turismo_gasolina")
 
-    barata = resultado["vecina_mas_barata"]
-    assert barata["comunidad"] == "Aragón"
-    estacion = resultado["estacion_cercana"]
-    assert estacion["provincia"] == "Zaragoza"
-    # La fuente oficial de Aragón no publica coordenadas: la estación llega sin distancia.
-    assert estacion["distancia_km"] is None
-    # La Rioja es más barata que su vecina más barata (Zaragoza): no hay ahorro.
+    assert resultado["vecinas"] == []
+    assert resultado["vecina_mas_barata"] is None
+    assert resultado["vecinas_mas_caras"]
+    assert all(vecina["precio"] > resultado["precio_local"]
+               for vecina in resultado["vecinas_mas_caras"])
     assert resultado["ahorro_estimado"] == 0.0
     assert "Ninguna provincia limítrofe es más barata" in resultado["explicacion"]
+    assert "ya es la más barata de la zona" in resultado["explicacion"]
+    assert resultado["estacion_cercana"] is None
+    assert resultado["estacion_provincia"] is None
+
+
+def test_guadalajara_no_lista_vecinas_mas_caras_como_mas_baratas():
+    resultado = comparar("Guadalajara", "turismo_diesel")
+
+    assert resultado["precio_local"] == 41.72
+    assert resultado["vecinas"] == []
+    assert resultado["vecina_mas_barata"] is None
+    assert resultado["ahorro_estimado"] == 0.0
+    assert "ya es la más barata de la zona" in resultado["explicacion"]
+    caras = {vecina["provincia"]: vecina for vecina in resultado["vecinas_mas_caras"]}
+    assert {"Segovia", "Soria", "Teruel"} <= set(caras)
+    assert all(vecina["precio"] > resultado["precio_local"] for vecina in caras.values())
+    assert all(vecina["ahorro"] < 0 for vecina in caras.values())
+    for vecina in caras.values():
+        assert vecina["estacion_cercana"] is None
+        assert vecina["estacion_provincia"]["provincia"] == vecina["provincia"]
+        assert vecina["estacion_provincia"]["distancia_km"] is None
+    # El precio no incluye desplazamiento y avisa de que no lleva IVA.
+    assert "no incluyen el coste del desplazamiento" in resultado["explicacion"]
+    assert "no incluyen IVA/IGIC" in resultado["explicacion"]
+    assert "iva_incluido=false" in resultado["explicacion"]
+    assert resultado["iva_incluido"] is False
+
+
+def test_provincia_con_vecinas_mas_baratas_las_lista_y_avisa_sin_coordenadas():
+    resultado = comparar("Segovia", "turismo_gasolina")
+
+    assert resultado["precio_local"] == 37.71
+    assert [vecina["provincia"] for vecina in resultado["vecinas"]] == ["Guadalajara"]
+    assert resultado["vecina_mas_barata"]["provincia"] == "Guadalajara"
+    assert resultado["vecinas"][0]["ahorro"] == 6.2
+    assert resultado["ahorro_estimado"] == 6.2
+    assert resultado["vecinas_mas_caras"] == []
+    assert resultado["estacion_cercana"] is None
+    estacion = resultado["estacion_provincia"]
+    assert estacion["provincia"] == "Guadalajara"
+    assert estacion["distancia_km"] is None
+    assert "no se afirma que sea la más cercana" in resultado["explicacion"]
+    assert "no incluyen el coste del desplazamiento" in resultado["explicacion"]
+
+
+def test_no_compara_precios_uno_con_iva_y_otro_sin_iva(monkeypatch):
+    tarifas = copy.deepcopy(cargar_tarifas())
+    for entrada in tarifas["tarifas"]:
+        if entrada["id"] == "castilla-la-mancha":
+            entrada["iva_incluido"] = True
+    monkeypatch.setattr(comparador, "cargar_tarifas", lambda: tarifas)
+    comparador._tarifas_por_comunidad.cache_clear()
+    try:
+        resultado = comparar("Segovia", "turismo_gasolina")
+    finally:
+        comparador._tarifas_por_comunidad.cache_clear()
+
+    assert all(
+        vecina["comunidad"] != "Castilla-La Mancha"
+        for vecina in [*resultado["vecinas"], *resultado["vecinas_mas_caras"]]
+    )
+    assert "No se compara con Guadalajara (Castilla-La Mancha)" in resultado["explicacion"]
+    assert "IVA" in resultado["explicacion"]
 
 
 def test_comunidad_ya_mas_barata_no_tiene_ahorro():
