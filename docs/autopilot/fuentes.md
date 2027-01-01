@@ -13,7 +13,7 @@ cada conjunto de datos.
 | Catálogo de datos abiertos del Gobierno de España (`datos.gob.es`) | https://datos.gob.es/es/catalogo/conjuntos-datos | HTML, API JSON/XML | Variable según dataset | Variable por conjunto; gran parte CC-BY 4.0 o similar. Verificar la licencia de cada ficha. |
 | API del catálogo `datos.gob.es` | https://datos.gob.es/apidata/catalog/dataset | JSON/XML | Bajo demanda | Sujeta al aviso legal y a la licencia del dataset enlazado. |
 | DGT (información general y datos abiertos) | https://www.dgt.es/inicio/ | HTML | Puntual/variable | Aviso legal de la DGT; sin licencia abierta general presumida. |
-| Directorio de estaciones AECA-ITV | https://www.aeca-itv.com/la-itv/donde-pasar-la-itv/ | HTML/JS (mapa) | Continua, sin histórico público | Directorio de la asociación; uso personal informativo. No asumir licencia de reutilización masiva. |
+| Directorio de estaciones AECA-ITV | https://www.aeca-itv.com/la-itv/donde-pasar-la-itv/ | HTML/JS (mapa) | Continua, sin histórico público | **Retirada como fuente de estaciones**: sin licencia de reutilización; no se usa para publicar registros. |
 | Portal de datos abiertos de Andalucía | https://www.juntadeandalucia.es/datosabiertos/portal.html | HTML, CSV/JSON | Variable | Según ficha del dataset (habitualmente reutilización abierta). |
 | Portal de datos abiertos de Aragón | https://opendata.aragon.es/ | HTML, CSV/JSON/RDF | Variable | Según ficha del dataset. |
 | Portal de datos abiertos de Canarias | https://datos.canarias.es/ | HTML, CSV/JSON | Variable | Según ficha del dataset. |
@@ -38,15 +38,39 @@ cada conjunto de datos.
 Fuentes descartadas en la captura del 2027-01-01 (se publican en `cobertura.json`
 como ausentes con su motivo): Andalucía, Región de Murcia, Canarias, Illes Balears,
 Ceuta y Melilla no ofrecen listado oficial reutilizable de estaciones en sus
-portales de datos abiertos. El directorio de AECA-ITV no da licencia de
-reutilización: no se usa para publicar registros nuevos.
+portales de datos abiertos. El directorio de AECA-ITV queda retirado como fuente
+de estaciones por no dar licencia de reutilización: no se usa para publicar
+registros, ni nuevos ni existentes (ver 1.1).
+
+### 1.1 Comunidades que salían de AECA-ITV (consulta 2027-01-01)
+
+Consulta hecha el 2027-01-01 sobre los catálogos y portales oficiales: catálogo
+de `datos.gob.es`, portal de datos abiertos de la comunidad y portal
+autonómico de industria. La referencia a AECA-ITV como fuente de estas seis
+comunidades queda retirada.
+
+| Comunidad | Fuente oficial | URL | Fecha de consulta | Condiciones de uso |
+| --- | --- | --- | --- | --- |
+| Asturias | ITVASA (empresa pública del Principado de Asturias): estaciones de ITV | https://itvasa.es/pl_estaciones.html | 2027-01-01 | Página oficial sin condiciones de reutilización declaradas; no apta para republicar |
+| Cantabria | Gobierno de Cantabria, D.G. de Industria: contacto ITV | https://dgicc.cantabria.es/web/direccion-general-industria/contacto-itv | 2027-01-01 | Portal con licencia CC BY 3.0 ES, pero sin listado de estaciones publicado |
+| Galicia | Xunta de Galicia, Abert@s: Estacións de Inspección Técnica de Vehículos (ITV) | https://abertos.xunta.gal/catalogo/territorio-vivienda-transporte/-/dataset/0304/estacions-inspeccion-tecnica-vehiculos | 2027-01-01 | CC BY-SA 4.0; dataset reutilizable (26 estaciones, actualizado 13-10-2025) |
+| La Rioja | Gobierno de La Rioja, Dato Abierto: Estaciones ITV autorizadas | https://datos.gob.es/es/catalogo/a17002943-estaciones-itv-autorizadas | 2027-01-01 | CC BY 4.0; dataset reutilizable (ficha https://web.larioja.org/dato-abierto/datoabierto?n=opd-1089, actualizado 16-06-2024) |
+| Navarra | Gobierno de Navarra: Inspección técnica de vehículos (ITV) | https://www.navarra.es/es/tramites/on/-/line/Tramites-vehiculos-ITV | 2027-01-01 | Página oficial sin condiciones de reutilización declaradas; no hay dataset de estaciones en Open Data Navarra |
+| País Vasco | Gobierno Vasco: Inspección técnica de vehículos, listado de estaciones | https://www.euskadi.eus/gobierno-vasco/-/inspeccion-tecnica-de-vehiculos/ | 2027-01-01 | Página oficial sin condiciones de reutilización declaradas; no hay dataset de estaciones en Open Data Euskadi |
+
+Resultado: solo Galicia y La Rioja publican un conjunto de datos oficial
+reutilizable de estaciones ITV. Asturias, Cantabria, Navarra y País Vasco no
+publican listado reutilizable: su única fuente oficial es una página
+informativa sin condiciones de reutilización declaradas, así que no se puede
+republicar. Mientras `estaciones.json` conserve sus registros (se retiran en la
+parte 2 de #63), `cobertura.json` las mantiene con `incluida: true` y con la
+fuente oficial localizada en `fuente`/`fuente_url`.
 
 Notas de extracción:
 - No todas las comunidades publican un directorio completo de estaciones ITV en
-  su portal de datos abiertos. Cuando no exista dataset, el recolector debe usar
-  la fuente autonómica oficial de autorización de centros o el directorio de
-  AECA-ITV como fuente secundaria de contraste, dejando `fuente_url` explícita y
-  sin inventar registros.
+  su portal de datos abiertos. Cuando no exista dataset, la comunidad no se
+  publica: no se usa el directorio de AECA-ITV (retirado) ni se inventan
+  registros.
 - `datos.gob.es` agrega conjuntos de varias administraciones; conviene buscar
   por «ITV», «inspección técnica de vehículos» y «estaciones ITV», y conservar
   la URL canónica del dataset, no la del agregador.

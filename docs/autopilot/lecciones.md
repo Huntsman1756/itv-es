@@ -8,3 +8,4 @@
 - 2027-01-01 (#44): Cuando un test verifica contenido generado (descripciones, mensajes, textos), aserta propiedades semánticas del criterio de aceptación (p. ej. idioma español con marcadores concretos), no solo longitud o existencia
 - 2027-01-01 (#8): Cuando el paquete no está en un registro público, referencia siempre el origen que controlas (Git/GitHub) en server.json y guías, y sincroniza las aserciones de los tests con ese mismo registro
 - 2027-01-01 (#59): Al añadir validaciones nuevas más estrictas a un pipeline existente, ejecútalas primero contra el dataset publicado real del repo para comprobar que los datos actuales las cumplen antes de dar por correcta la implementación
+- 2027-01-01 (#69): Al documentar licencias en cobertura.json, describe las condiciones reales de la fuente citada sin atribuir licencias (p. ej. CC BY del portal) que no amparan los registros publicados
