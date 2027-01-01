@@ -1,0 +1,105 @@
+"""Tests del visor web local: endpoints JSON con http.client real."""
+
+import http.client
+import json
+import threading
+from urllib.parse import urlencode
+
+import pytest
+
+from itv_es import __version__
+from itv_es.web.server import ServidorWeb, build_handler
+
+
+@pytest.fixture()
+def servidor():
+    httpd = ServidorWeb("127.0.0.1", 0)
+    hilo = threading.Thread(target=httpd.serve_forever, daemon=True)
+    hilo.start()
+    try:
+        yield httpd.server_address[1]
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        hilo.join(timeout=5)
+
+
+def _get(puerto, ruta):
+    conexion = http.client.HTTPConnection("127.0.0.1", puerto, timeout=5)
+    try:
+        conexion.request("GET", ruta)
+        respuesta = conexion.getresponse()
+        return respuesta.status, respuesta.getheader("Content-Type"), respuesta.read()
+    finally:
+        conexion.close()
+
+
+def _get_json(puerto, ruta):
+    estado, tipo, cuerpo = _get(puerto, ruta)
+    return estado, tipo, json.loads(cuerpo.decode("utf-8"))
+
+
+def test_build_handler_no_abre_puerto():
+    manejador = build_handler()
+    assert isinstance(manejador, type)
+
+
+def test_cuando_devuelve_200_json(servidor):
+    query = urlencode({"matricula": "1234ABC", "fecha_matriculacion": "2020-03-15"})
+    estado, tipo, datos = _get_json(servidor, f"/api/cuando?{query}")
+    assert estado == 200
+    assert tipo == "application/json; charset=utf-8"
+    assert datos["matricula"] == "1234ABC"
+    assert datos["tipo_vehiculo"] == "turismo"
+    assert datos["fecha_proxima"].startswith("2")
+    assert datos["estado"]
+
+
+def test_estaciones_devuelve_200_json(servidor):
+    query = urlencode({"provincia": "Valencia"})
+    estado, tipo, datos = _get_json(servidor, f"/api/estaciones?{query}")
+    assert estado == 200
+    assert tipo == "application/json; charset=utf-8"
+    assert datos["total"] == len(datos["estaciones"]) > 0
+    for estacion in datos["estaciones"]:
+        assert estacion["enlace_cita"].startswith("https://")
+
+
+def test_comparar_devuelve_200_json(servidor):
+    query = urlencode({"provincia": "Valencia"})
+    estado, tipo, datos = _get_json(servidor, f"/api/comparar?{query}")
+    assert estado == 200
+    assert tipo == "application/json; charset=utf-8"
+    assert datos["provincia"] == "Valencia"
+    assert "vecinas" in datos
+    assert datos["fuente_url"].startswith("https://")
+
+
+def test_estado_devuelve_200_json(servidor):
+    estado, tipo, datos = _get_json(servidor, "/api/estado")
+    assert estado == 200
+    assert tipo == "application/json; charset=utf-8"
+    assert datos["ok"] is True
+    assert datos["version"] == __version__
+    assert datos["datos"]["total_estaciones"] > 0
+
+
+def test_cuando_sin_parametro_obligatorio_devuelve_400_json(servidor):
+    estado, tipo, datos = _get_json(servidor, "/api/cuando?matricula=1234ABC")
+    assert estado == 400
+    assert tipo == "application/json; charset=utf-8"
+    assert "error" in datos
+
+
+def test_ruta_desconocida_devuelve_404_json(servidor):
+    estado, tipo, datos = _get_json(servidor, "/no-existe")
+    assert estado == 404
+    assert tipo == "application/json; charset=utf-8"
+    assert "error" in datos
+
+
+def test_raiz_devuelve_texto_plano(servidor):
+    estado, tipo, cuerpo = _get(servidor, "/")
+    assert estado == 200
+    assert tipo == "text/plain; charset=utf-8"
+    assert b"itv-es" in cuerpo
