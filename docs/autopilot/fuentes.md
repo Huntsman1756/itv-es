@@ -27,6 +27,10 @@ cada conjunto de datos.
 | Open Data Euskadi | https://opendata.euskadi.eus/ | HTML, CSV/JSON | Variable | Según ficha del dataset. |
 | Portal de datos abiertos de las Illes Balears | https://dadesobertes.caib.es/ | HTML, CSV/JSON | Variable | Según ficha del dataset. |
 | Portal de transparencia del Principado de Asturias | https://transparencia.asturias.es/ | HTML, CSV/PDF | Variable | Según ficha del dataset. |
+| ITV CyL | https://analisis.datosabiertos.jcyl.es/explore/dataset/centros-de-inspeccion-tecnica-de-vehiculos-en-castilla-y-leon/ | CSV | Variable | CC BY 4.0 |
+| ITV CLM | https://datosabiertos.castillalamancha.es/conjunto-datos/estaciones-de-itv-autorizadas-en-el-territorio-de-castilla-la-mancha | CSV/XLSX | 2026 | CC BY-SA 3.0 ES |
+| ITV Aragón | https://www.aragon.es/itv/directorio-de-estaciones | HTML | 2025 | CC BY 4.0 |
+| ITV Madrid | https://www.comunidad.madrid/industria/inspeccion-tecnica-vehiculos-itv | HTML | Variable | Reutilización según aviso legal |
 
 Notas de extracción:
 - No todas las comunidades publican un directorio completo de estaciones ITV en

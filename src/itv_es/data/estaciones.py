@@ -22,6 +22,9 @@ recolección con ``EstacionInvalidaError`` en vez de devolver datos a medias.
 
 from __future__ import annotations
 
+import csv
+import html
+import io
 import json
 import re
 from datetime import date
@@ -508,3 +511,221 @@ def serializar_dataset(estaciones: list[dict[str, Any]]) -> str:
     """Serializa el dataset con un registro por línea y sin sangrado."""
     lineas = [json.dumps(estacion, ensure_ascii=False, separators=(",", ":")) for estacion in estaciones]
     return "[\n" + ",\n".join(lineas) + "\n]\n"
+
+
+FUENTE_URL_CASTILLA_Y_LEON = (
+    "https://analisis.datosabiertos.jcyl.es/api/explore/v2.1/catalog/datasets/"
+    "centros-de-inspeccion-tecnica-de-vehiculos-en-castilla-y-leon/exports/csv"
+)
+_CAMPOS_CYL = ("nombre", "codigo_de_estacion", "empresa", "direccion", "localidad",
+               "codigo_postal", "provincia", "telefonos")
+_PROVINCIAS_CYL = dict(zip(
+    ["ÁVILA", "BURGOS", "LEÓN", "PALENCIA", "SALAMANCA", "SEGOVIA", "SORIA", "VALLADOLID", "ZAMORA"],
+    ["Ávila", "Burgos", "León", "Palencia", "Salamanca", "Segovia", "Soria", "Valladolid", "Zamora"]))
+FUENTE_URL_CASTILLA_LA_MANCHA = (
+    "https://datosabiertos.castillalamancha.es/conjunto-datos/"
+    "estaciones-de-itv-autorizadas-en-el-territorio-de-castilla-la-mancha"
+)
+_CAMPOS_CLM = ("CODIGO", "SOCIEDAD", "DIRECCIÓN", "C.P.", "POBLACIÓN", "PROVINCIA", "TELEFONO")
+_PROVINCIAS_CLM = dict(zip(
+    ["02", "13", "16", "19", "45"],
+    ("Albacete", "Ciudad Real", "Cuenca", "Guadalajara", "Toledo")))
+FUENTE_URL_MADRID = "https://www.comunidad.madrid/industria/inspeccion-tecnica-vehiculos-itv"
+FUENTE_URL_ARAGON = "https://www.aragon.es/itv/directorio-de-estaciones"
+_RE_CANONICA_ARAGON = re.compile(r'<link[^>]*rel="canonical"[^>]*>', re.IGNORECASE)
+
+
+def _leer_csv(origen, codificacion):
+    if isinstance(origen, Path):
+        return origen.read_bytes().decode(codificacion)
+    if isinstance(origen, str):
+        return Path(origen).read_bytes().decode(codificacion) if _es_ruta(origen) else origen
+    raise EstacionInvalidaError("Entrada no soportada")
+
+
+def _fila_csv(fila, campos, ctx):
+    salida = {}
+    for campo in campos:
+        valor = fila.get(campo)
+        if not isinstance(valor, str) or not valor.strip():
+            raise EstacionInvalidaError(f"{ctx}: falta '{campo}'")
+        salida[campo] = " ".join(valor.split())
+    return salida
+
+
+def _nueva_estacion(i, nombre, operador, direccion, cp, municipio, provincia, comunidad,
+                    telefono, fuente_url, capturado):
+    if not all((i, nombre, municipio, provincia, comunidad, fuente_url, capturado)):
+        raise EstacionInvalidaError("Falta un campo obligatorio")
+    if cp is not None and not _RE_CP.match(cp):
+        raise EstacionInvalidaError(f"CP inesperado: {cp!r}")
+    return {"id": i, "nombre": nombre, "operador": operador, "direccion": direccion,
+            "codigo_postal": cp, "municipio": municipio, "provincia": provincia,
+            "comunidad_autonoma": comunidad, "lat": None, "lon": None, "telefono": telefono,
+            "url_cita": None, "fuente_url": fuente_url, "capturado_en": capturado}
+
+
+def _validar_y_ordenar(estaciones):
+    if not estaciones:
+        raise EstacionInvalidaError("Fuente vacía")
+    ids = [e["id"] for e in estaciones]
+    if len(set(ids)) != len(ids):
+        raise EstacionInvalidaError("ID duplicado")
+    return sorted(estaciones, key=lambda e: e["id"])
+
+
+def _titulo_es(texto):
+    particulas = {"de", "del", "la", "las", "los", "el", "y"}
+    return " ".join(p.lower() if i and p.lower() in particulas else p.capitalize()
+                    for i, p in enumerate(" ".join(texto.split()).split()))
+
+
+def _recolectar_csv(origen, capturado_en, codificacion, campos, convertir):
+    capturado = _validar_capturado(capturado_en)
+    lector = csv.DictReader(io.StringIO(_leer_csv(origen, codificacion)), delimiter=";")
+    faltan = [c for c in campos if c not in (lector.fieldnames or [])]
+    if faltan:
+        raise EstacionInvalidaError(f"CSV sin columnas {faltan}")
+    estaciones = []
+    for idx, fila in enumerate(lector):
+        if not any((v or "").strip() for v in fila.values() if isinstance(v, str)):
+            continue
+        estaciones.append(convertir(_fila_csv(fila, campos, f"Fila {idx}"), capturado))
+    return _validar_y_ordenar(estaciones)
+
+
+def recolectar_estaciones_castilla_leon(origen, *, capturado_en):
+    def convertir(d, capturado):
+        provincia = _PROVINCIAS_CYL.get(d["provincia"].upper())
+        if provincia is None:
+            raise EstacionInvalidaError(f"Provincia inesperada: {d['provincia']!r}")
+        nombre = d["nombre"].removeprefix("ESTACIÓN INSPECCIÓN TÉCNICA DE VEHÍCULOS (ITV): ")
+        return _nueva_estacion(
+            f"es-cl-{d['codigo_de_estacion']}", nombre, d["empresa"], d["direccion"],
+            d["codigo_postal"].zfill(5), d["localidad"], provincia, "Castilla y León",
+            d["telefonos"], FUENTE_URL_CASTILLA_Y_LEON, capturado)
+    return _recolectar_csv(origen, capturado_en, "utf-8-sig", _CAMPOS_CYL, convertir)
+
+
+def recolectar_estaciones_castilla_la_mancha(origen, *, capturado_en):
+    def convertir(d, capturado):
+        cp, codigo = d["C.P."].zfill(5), d["CODIGO"]
+        provincia = _PROVINCIAS_CLM.get(cp[:2])
+        if provincia is None:
+            raise EstacionInvalidaError(f"CP fuera de la comunidad: {cp!r}")
+        poblacion = _titulo_es(d["POBLACIÓN"])
+        return _nueva_estacion(
+            f"es-cm-{codigo}", f"ITV {codigo}", d["SOCIEDAD"], d["DIRECCIÓN"],
+            cp, poblacion, provincia, "Castilla-La Mancha", d["TELEFONO"],
+            FUENTE_URL_CASTILLA_LA_MANCHA, capturado)
+    return _recolectar_csv(origen, capturado_en, "latin-1", _CAMPOS_CLM, convertir)
+def recolectar_estaciones_madrid(origen, *, capturado_en):
+    capturado = _validar_capturado(capturado_en)
+    texto = _cargar_html(origen)
+    inicio = texto.find("A continuación, se incluye un listado")
+    if inicio < 0:
+        raise EstacionInvalidaError("Falta el listado de Madrid")
+    resto = texto[inicio:]
+    for corte in ('<div class="table-wrapper', "<table"):
+        if corte in resto:
+            resto = resto[: resto.index(corte)]
+    resto = re.sub(r"</p>", "\n#FIN#\n", resto)
+    resto = re.sub(r"<br\s*/?>", "\n", resto)
+    resto = re.sub(r"<strong>(.*?)</strong>", r"\n#MUNI#\1\n", resto, flags=re.DOTALL)
+    plano = html.unescape(re.sub(r"<[^>]+>", " ", resto))
+    entradas, actual, municipio = [], [], None
+
+    def cerrar():
+        if actual and municipio:
+            entradas.append((municipio, "\n".join(actual)))
+        actual.clear()
+
+    for linea in plano.splitlines():
+        linea = " ".join(linea.split())
+        if not linea:
+            continue
+        if linea.startswith("#MUNI#"):
+            valor = linea[len("#MUNI#"):].strip()
+            if any(c.isalpha() for c in valor):
+                cerrar()
+                municipio = valor
+            elif actual:
+                actual[-1] += valor
+        elif linea == "#FIN#":
+            cerrar()
+        elif re.match(r"^\d{4}\s", linea):
+            cerrar()
+            actual.append(linea)
+        elif actual:
+            actual.append(linea)
+    cerrar()
+
+    estaciones = []
+    for municipio, entrada in entradas:
+        lineas = [x.strip() for x in entrada.splitlines() if x.strip()]
+        primera = re.match(r"^(\d{4})\s+(.+)$", lineas[0]) if lineas else None
+        if not primera or len(lineas) < 2:
+            raise EstacionInvalidaError(f"Estación de Madrid inesperada: {entrada!r}")
+        codigo, operador = primera.group(1), primera.group(2).strip()
+        partes = re.split(r"\s+Tel[.:]?\s*", " ".join(lineas[1:]), maxsplit=1, flags=re.IGNORECASE)
+        if len(partes) != 2:
+            raise EstacionInvalidaError(f"Falta teléfono en {codigo}")
+        limpio = _titulo_es(municipio)
+        estaciones.append(_nueva_estacion(
+            f"es-md-{codigo}", f"ITV {codigo}", operador,
+            " ".join(partes[0].split()).strip(" .,"), None, limpio, "Madrid",
+            "Comunidad de Madrid", " ".join(partes[1].split()).strip(" ."),
+            FUENTE_URL_MADRID, capturado))
+    return _validar_y_ordenar(estaciones)
+
+
+def _texto_plano(fragmento):
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", fragmento)).split())
+
+
+def _extraer_aragon(bloque, ctx):
+    def campo(patron, nombre):
+        m = re.search(patron, bloque, re.DOTALL)
+        if not m:
+            raise EstacionInvalidaError(f"{ctx}: falta {nombre}")
+        return m.group(1)
+
+    nombre = _texto_plano(campo(r'<h1[^>]*id="header-title"[^>]*>(.*?)</h1>', "nombre"))
+    telefono = _texto_plano(campo(r">Teléfono</p>\s*<p[^>]*>\s*<a[^>]*>(.*?)</a>", "teléfono"))
+    ubicacion = _texto_plano(campo(r">Ubicación</p>\s*<p[^>]*>(.*?)</p>", "ubicación"))
+    sufijo = re.search(r",\s*(\d{5})\s+([^,]+),\s*([^,]+)\s*$", ubicacion)
+    if not sufijo:
+        raise EstacionInvalidaError(f"{ctx}: ubicación inesperada")
+    direccion = re.split(r"\s*,?\s*(?:Coordenadas GPS:|Coordenadsas:|GPS:)",
+                         ubicacion[: sufijo.start()], maxsplit=1)[0].strip(" ,")
+    indice = bloque.find("Estación número")
+    ficha = _texto_plano(bloque[indice : indice + 600]) if indice >= 0 else ""
+    numero = re.search(r"Estaci[oó]n n[uú]mero\s*:?\s*(\d+)", ficha)
+    empresa = re.search(r"Empresa\s*:?\s*(.+?)(?:\s+N[uú]mero de acreditaci[oó]n|$)", ficha)
+    if not numero or not empresa:
+        raise EstacionInvalidaError(f"{ctx}: ficha incompleta")
+    return nombre, telefono, direccion, sufijo, numero.group(1), empresa.group(1).strip()
+
+
+def recolectar_estaciones_aragon(origen, *, capturado_en):
+    capturado = _validar_capturado(capturado_en)
+    texto = _cargar_html(origen)
+    etiquetas = list(_RE_CANONICA_ARAGON.finditer(texto))
+    if not etiquetas:
+        raise EstacionInvalidaError("Aragón sin fichas canónicas")
+    estaciones = []
+    for i, etiqueta in enumerate(etiquetas):
+        fin = etiquetas[i + 1].start() if i + 1 < len(etiquetas) else len(texto)
+        href = re.search(r'href="([^"]+)"', etiqueta.group(0))
+        if not href or not href.group(1).startswith("https://www.aragon.es/-/itv-"):
+            raise EstacionInvalidaError("URL de Aragón inesperada")
+        url = href.group(1)
+        nombre, telefono, direccion, sufijo, codigo, operador = _extraer_aragon(
+            texto[etiqueta.start() : fin], f"Ficha {url}")
+        provincia, municipio = sufijo.group(3).strip(), sufijo.group(2).strip()
+        if provincia not in {"Huesca", "Zaragoza", "Teruel"}:
+            raise EstacionInvalidaError(f"Provincia inesperada: {provincia!r}")
+        estaciones.append(_nueva_estacion(
+            f"es-ar-{codigo}", nombre, operador, direccion, sufijo.group(1), municipio,
+            provincia, "Aragón", telefono, url, capturado))
+    return _validar_y_ordenar(estaciones)

@@ -13,6 +13,10 @@ from itv_es.data.estaciones import (
     extraer_marcadores,
     recolectar_estaciones,
     recolectar_estaciones_aeca,
+    recolectar_estaciones_aragon,
+    recolectar_estaciones_castilla_la_mancha,
+    recolectar_estaciones_castilla_leon,
+    recolectar_estaciones_madrid,
     serializar_dataset,
 )
 
@@ -28,6 +32,9 @@ AECA_INDICE = AECA / "indice.html"
 AECA_FICHAS = AECA / "fichas.html"
 AECA_CAPTURADO = "2027-01-01"
 
+FIXTURES_DIR = Path(__file__).parent / "fixtures"
+PARTE_3_CAPTURADO = "2027-01-01"
+
 # Comunidades que cubre la parte 2 del dataset.
 COMUNIDADES_PARTE_2 = ("Asturias", "Cantabria", "Galicia", "La Rioja", "Navarra", "País Vasco")
 
@@ -40,6 +47,33 @@ CONTEO_AECA = {
     "Navarra": 10,
     "La Rioja": 9,
 }
+
+PARTE_3 = {
+    "Castilla y León": (
+        "itv_castilla_leon/estaciones.csv", recolectar_estaciones_castilla_leon, "es-cl-",
+        "https://analisis.datosabiertos.jcyl.es/",
+    ),
+    "Aragón": (
+        "itv_aragon/estaciones.html", recolectar_estaciones_aragon, "es-ar-",
+        "https://www.aragon.es/-/itv-",
+    ),
+    "Castilla-La Mancha": (
+        "itv_castilla_la_mancha/estaciones.csv", recolectar_estaciones_castilla_la_mancha,
+        "es-cm-", "https://datosabiertos.castillalamancha.es/",
+    ),
+    "Comunidad de Madrid": (
+        "itv_madrid/estaciones.html", recolectar_estaciones_madrid, "es-md-",
+        "https://www.comunidad.madrid/",
+    ),
+}
+COMUNIDADES_PARTE_3 = tuple(PARTE_3)
+CONTEO_PARTE_3 = {
+    "Castilla y León": 41, "Aragón": 35, "Castilla-La Mancha": 60, "Comunidad de Madrid": 84,
+}
+FUENTE_PREFIJO_PARTE_3 = {comunidad: datos[3] for comunidad, datos in PARTE_3.items()}
+CAMPOS_OBLIGATORIOS = (
+    "id", "nombre", "municipio", "provincia", "comunidad_autonoma", "fuente_url", "capturado_en",
+)
 
 CAMPOS = [
     "id",
@@ -261,27 +295,26 @@ def test_dataset_esquema_y_orden():
     registros = [json.loads(linea.rstrip(",")) for linea in lineas[1:-1]]
     # Un registro por línea, sin sangrado.
     assert len(lineas) == len(registros) + 2
-    assert len(registros) == sum(CONTEO_AECA.values())
+    assert len(registros) == sum(CONTEO_AECA.values()) + sum(CONTEO_PARTE_3.values())
 
     for registro in registros:
         assert list(registro) == CAMPOS
-        for campo in (
-            "id",
-            "nombre",
-            "municipio",
-            "provincia",
-            "comunidad_autonoma",
-            "fuente_url",
-            "capturado_en",
-        ):
+        for campo in CAMPOS_OBLIGATORIOS:
             assert registro[campo] not in (None, "")
-        assert registro["comunidad_autonoma"] in COMUNIDADES_PARTE_2
-        assert registro["fuente_url"].startswith("https://www.aeca-itv.com/map-location/")
+        comunidad = registro["comunidad_autonoma"]
+        assert comunidad in (*COMUNIDADES_PARTE_2, *COMUNIDADES_PARTE_3)
+        if comunidad in COMUNIDADES_PARTE_2:
+            assert registro["fuente_url"].startswith("https://www.aeca-itv.com/map-location/")
+        else:
+            assert not registro["fuente_url"].startswith("https://www.aeca-itv.com/")
+            assert registro["fuente_url"].startswith(FUENTE_PREFIJO_PARTE_3[comunidad])
 
     ids = [registro["id"] for registro in registros]
     assert ids == sorted(ids)
     assert len(set(ids)) == len(ids)
-    assert Counter(registro["comunidad_autonoma"] for registro in registros) == Counter(CONTEO_AECA)
+    conteo = Counter(CONTEO_AECA)
+    conteo.update(CONTEO_PARTE_3)
+    assert Counter(registro["comunidad_autonoma"] for registro in registros) == conteo
 
     # El fichero incluye, byte a byte, los registros que produce el módulo.
     lineas_registros = {linea.rstrip(",") for linea in lineas[1:-1]}
@@ -291,6 +324,36 @@ def test_dataset_esquema_y_orden():
     for estacion in estaciones:
         linea = json.dumps(estacion, ensure_ascii=False, separators=(",", ":"))
         assert linea in lineas_registros
+
+
+def _parte_3(comunidad):
+    ruta, recolectar = PARTE_3[comunidad][:2]
+    return recolectar(FIXTURES_DIR / ruta, capturado_en=PARTE_3_CAPTURADO)
+
+
+def test_fuentes_parte_3_esquema_orden_y_comunidades():
+    for comunidad, (_, _, prefijo, _) in PARTE_3.items():
+        estaciones = _parte_3(comunidad)
+        ids = [e["id"] for e in estaciones]
+        assert len(estaciones) == 6 and ids == sorted(ids) and len(set(ids)) == 6
+        for e in estaciones:
+            assert list(e) == CAMPOS
+            assert all(e[c] not in (None, "") for c in CAMPOS_OBLIGATORIOS)
+            assert e["comunidad_autonoma"] == comunidad and e["id"].startswith(prefijo)
+            assert e["capturado_en"] == PARTE_3_CAPTURADO
+
+
+def test_fixtures_parte_3_usan_campos_reales():
+    cyl = (FIXTURES_DIR / PARTE_3["Castilla y León"][0]).read_text(encoding="utf-8-sig")
+    clm = (FIXTURES_DIR / PARTE_3["Castilla-La Mancha"][0]).read_bytes().decode("latin-1")
+    assert {"codigo_de_estacion", "localidad"} <= set(cyl.splitlines()[0].split(";"))
+    assert {"CODIGO", "SOCIEDAD", "DIRECCIÓN"} <= set(clm.splitlines()[0].split(";"))
+    for comunidad, marcas in (
+        ("Comunidad de Madrid", ("A continuación, se incluye un listado", "<br>")),
+        ("Aragón", ('rel="canonical"', "Estación número", "Empresa")),
+    ):
+        texto = (FIXTURES_DIR / PARTE_3[comunidad][0]).read_text(encoding="utf-8")
+        assert all(marca in texto for marca in marcas)
 
 
 def test_aeca_falla_si_falta_la_ficha_o_cambia_el_formato():
