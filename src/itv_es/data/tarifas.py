@@ -71,6 +71,8 @@ CAMPOS_ENTRADA = (
     "nombre",
     "vigente_desde_precision",
     "referencia",
+    "verificado",
+    "nota",
     "horquilla_orientativa",
     "aviso_estacion",
 )
@@ -113,6 +115,12 @@ class TarifaInvalidaError(ValueError):
 
 def _es_numero(valor: Any) -> bool:
     return isinstance(valor, (int, float)) and not isinstance(valor, bool)
+
+
+def _es_portada(url: str) -> bool:
+    partes = urlparse(url)
+    ruta = partes.path.strip("/")
+    return ruta == "" or ruta.lower() in {"index.html", "index.htm"}
 
 
 def _validar_fecha(valor: Any, campo: str, etiqueta: str) -> list[str]:
@@ -250,6 +258,22 @@ def _validar_entrada(entrada: Any, idx: int) -> list[str]:
 
     errores.extend(_validar_fecha(entrada.get("vigente_desde"), "vigente_desde", etiqueta))
     errores.extend(_validar_fecha(entrada.get("capturado_en"), "capturado_en", etiqueta))
+
+    verificado = entrada.get("verificado")
+    if verificado is not None and not isinstance(verificado, bool):
+        errores.append(f"{etiqueta}: 'verificado' debe ser booleano: {verificado!r}")
+    nota = entrada.get("nota")
+    if nota is not None and (not isinstance(nota, str) or not nota.strip()):
+        errores.append(f"{etiqueta}: 'nota' debe ser un texto no vacío: {nota!r}")
+    if verificado is True and isinstance(fuente, str) and _es_portada(fuente):
+        errores.append(
+            f"{etiqueta}: 'verificado' es true pero 'fuente_url' es solo dominio o "
+            f"portada, no la norma concreta: {fuente!r}"
+        )
+    if verificado is False and (not isinstance(nota, str) or not nota.strip()):
+        errores.append(
+            f"{etiqueta}: 'verificado' es false y falta una 'nota' que explique el motivo"
+        )
     return errores
 
 

@@ -29,11 +29,12 @@
         "plazo_dias": 60,
         "coste": "gratuita"
       },
-      "fuente_url": "https://www.juntadeandalucia.es/boja/2016/246/",
-      "vigente_desde": "2016-12-20",
+      "fuente_url": "https://www.juntadeandalucia.es/boja/2016/246/13",
+      "vigente_desde": "2017-01-01",
       "vigente_desde_precision": "dia",
-      "capturado_en": "2026-12-31",
-      "referencia": "BOJA Nº 246 (2016-12-20)"
+      "capturado_en": "2027-01-01",
+      "referencia": "Resolución de 19 de diciembre de 2016, BOJA Nº 246 (2016-12-20)",
+      "verificado": true
     },
     {
       "id": "aragon",
@@ -53,11 +54,12 @@
         "plazo_dias": 60,
         "coste": "gratuita"
       },
-      "fuente_url": "https://www.aragon.es/",
-      "vigente_desde": "2024-12-30",
+      "fuente_url": "https://www.boa.aragon.es/cgi-bin/EBOA/BRSCGI?CMD=VEROBJ&MLKOB=1368697180404",
+      "vigente_desde": "2025-01-01",
       "vigente_desde_precision": "dia",
-      "capturado_en": "2026-12-31",
-      "referencia": "BOA Nº 248 (diciembre 2024)"
+      "capturado_en": "2027-01-01",
+      "referencia": "Orden PEJ/1576/2024, de 16 de diciembre (BOA Nº 248, 2024-12-24)",
+      "verificado": true
     },
     {
       "id": "asturias",
@@ -77,11 +79,12 @@
         "plazo_dias": 21,
         "coste": "gratuita"
       },
-      "fuente_url": "https://sede.asturias.es/bopa",
-      "vigente_desde": "2024-12-20",
+      "fuente_url": "https://miprincipado.asturias.es/bopa/2024/12/20/2024-10886.pdf",
+      "vigente_desde": "2025-01-01",
       "vigente_desde_precision": "dia",
-      "capturado_en": "2026-12-31",
-      "referencia": "BOPA Nº 246 (2024-12-20)"
+      "capturado_en": "2027-01-01",
+      "referencia": "Resolución de 5 de diciembre de 2024 (BOPA Nº 246, 2024-12-20)",
+      "verificado": true
     },
     {
       "id": "canarias",
@@ -101,11 +104,12 @@
         "plazo_dias": 60,
         "coste": "tarifa_reducida"
       },
-      "fuente_url": "https://www.gobiernodecanarias.org/boc/2025/019/",
-      "vigente_desde": "2025-01-29",
+      "fuente_url": "https://www.gobiernodecanarias.org/boc/2025/019/397.html",
+      "vigente_desde": "2025-01-30",
       "vigente_desde_precision": "dia",
-      "capturado_en": "2026-12-31",
-      "referencia": "BOC Nº 19 (2025-01-29), 50% hasta 60 días"
+      "capturado_en": "2027-01-01",
+      "referencia": "Resolución de 15 de enero de 2025 (BOC Nº 19, 2025-01-29), 50% hasta 60 días",
+      "verificado": true
     },
     {
       "id": "cantabria",
@@ -125,11 +129,12 @@
         "plazo_dias": 15,
         "coste": "gratuita"
       },
-      "fuente_url": "https://boc.cantabria.es/",
-      "vigente_desde": "2024-12-30",
+      "fuente_url": "https://boc.cantabria.es/boces/verAnuncioAction.do?idAnuBlob=414267",
+      "vigente_desde": "2025-01-01",
       "vigente_desde_precision": "dia",
-      "capturado_en": "2026-12-31",
-      "referencia": "BOC Nº 251 (diciembre 2024), 70% tras 15 días"
+      "capturado_en": "2027-01-01",
+      "referencia": "Orden IND/60/2024, de 23 de diciembre (BOC Nº 251, 2024-12-30), 70% tras 15 días",
+      "verificado": true
     },
     {
       "id": "castilla-la-mancha",
@@ -149,11 +154,12 @@
         "plazo_dias": 60,
         "coste": "gratuita"
       },
-      "fuente_url": "https://docm.castillalamancha.es/",
-      "vigente_desde": "2024-12-30",
+      "fuente_url": "https://docm.jccm.es/docm/descargarArchivo.do?ruta=2024/12/30/pdf/2024_10359.pdf&tipo=rutaDocm",
+      "vigente_desde": "2025-01-01",
       "vigente_desde_precision": "dia",
-      "capturado_en": "2026-12-31",
-      "referencia": "DOCM Nº 251 (2024-12-30)"
+      "capturado_en": "2027-01-01",
+      "referencia": "Resolución de 20/12/2024, de la Dirección General de Transición Energética (DOCM Nº 251, 2024-12-30)",
+      "verificado": true
     },
     {
       "id": "castilla-y-leon",
@@ -173,11 +179,12 @@
         "plazo_dias": 30,
         "coste": "gratuita"
       },
-      "fuente_url": "https://bocyl.jcyl.es/",
-      "vigente_desde": "2024-12-31",
+      "fuente_url": "https://bocyl.jcyl.es/boletines/2024/12/31/pdf/BOCYL-D-31122024-10.pdf",
+      "vigente_desde": "2025-01-01",
       "vigente_desde_precision": "dia",
-      "capturado_en": "2026-12-31",
-      "referencia": "BOCYL Nº 252 (diciembre 2024)"
+      "capturado_en": "2027-01-01",
+      "referencia": "Resolución de 20 de diciembre de 2024 (BOCYL Nº 252, 2024-12-31)",
+      "verificado": true
     },
     {
       "id": "cataluna",
@@ -197,11 +204,12 @@
         "plazo_dias": 15,
         "coste": "gratuita"
       },
-      "fuente_url": "https://dogc.gencat.cat/",
-      "vigente_desde": "2010-06-01",
-      "vigente_desde_precision": "mes",
-      "capturado_en": "2026-12-31",
-      "referencia": "DOGC Nº 5660 (junio 2010), 60% tras 15 días"
+      "fuente_url": "https://portaldogc.gencat.cat/utilsEADOP/AppJava/PdfProviderServlet?versionId=1106502&type=01",
+      "vigente_desde": "2010-07-01",
+      "vigente_desde_precision": "dia",
+      "capturado_en": "2027-01-01",
+      "referencia": "Ordre IUE/361/2010, de 17 de junio (DOGC Nº 5660, 2010-06-30), 60% tras 15 días",
+      "verificado": true
     },
     {
       "id": "ceuta",
@@ -221,11 +229,12 @@
         "plazo_dias": 60,
         "coste": "tarifa_reducida"
       },
-      "fuente_url": "https://www.ceuta.es/",
+      "fuente_url": "https://www.ceuta.es/ceuta/component/jdownloads/finish/1898-enero/21607-bocce-6271-20-01-2023?Itemid=534",
       "vigente_desde": "2023-01-01",
       "vigente_desde_precision": "mes",
-      "capturado_en": "2026-12-31",
-      "referencia": "BOCCE Nº 6271 (enero 2023), 70% hasta 60 días"
+      "capturado_en": "2027-01-01",
+      "referencia": "Decreto de 16 de enero de 2023 (BOCCE Nº 6271, 2023-01-20), 70% hasta 60 días",
+      "verificado": true
     },
     {
       "id": "comunitat-valenciana",
@@ -245,11 +254,12 @@
         "plazo_dias": 60,
         "coste": "tarifa_reducida"
       },
-      "fuente_url": "https://dogv.gva.es/",
-      "vigente_desde": "2022-03-22",
+      "fuente_url": "https://dogv.gva.es/dogv-portal/disposicion/279959?lang=ca",
+      "vigente_desde": "2014-04-01",
       "vigente_desde_precision": "dia",
-      "capturado_en": "2026-12-31",
-      "referencia": "BOE Nº 70 (2022-03-22), Auto TSJ Valencia 9.01.2020; 2ª inspección hasta 60 días 6,98 €"
+      "capturado_en": "2027-01-01",
+      "referencia": "Acord de 28 de marzo de 2014 (DOGV Nº 7244, 2014-03-31); Auto TSJ Valencia 9.01.2020; 2ª inspección hasta 60 días 6,98 €",
+      "verificado": true
     },
     {
       "id": "extremadura",
