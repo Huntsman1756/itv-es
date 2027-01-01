@@ -36,6 +36,9 @@ Issues = "https://github.com/Huntsman1756/itv-es/issues"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"itv_es.data" = ["*.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
