@@ -101,6 +101,28 @@ def test_marca_anomalia_de_comunidad_que_no_coincide_con_la_provincia():
     assert "comunidad" in anomalia["motivo"] and "no coincide" in anomalia["motivo"]
 
 
+COMUNIDADES_EX_AECA = {"es-as", "es-cb", "es-ga", "es-nc", "es-pv", "es-ri"}
+
+
+def test_cobertura_publicada_sin_licencia_no_reutilizable():
+    cobertura = json.loads((DIRECTORIO_DATOS / "cobertura.json").read_text(encoding="utf-8"))
+    for entrada in cobertura:
+        if entrada["incluida"]:
+            assert "sin licencia de reutilización" not in (entrada["licencia"] or "").lower(), (
+                entrada["id"]
+            )
+        else:
+            assert entrada.get("motivo"), entrada["id"]
+    for entrada in cobertura:
+        if entrada["id"] not in COMUNIDADES_EX_AECA:
+            continue
+        if entrada["incluida"]:
+            assert entrada.get("fuente"), entrada["id"]
+            assert entrada["fuente_url"].startswith("https://"), entrada["id"]
+        else:
+            assert entrada.get("motivo"), entrada["id"]
+
+
 def test_marca_anomalia_de_provincia_desconocida():
     estaciones = json.loads((DIRECTORIO_DATOS / "estaciones.json").read_text(encoding="utf-8"))
     madrid = next(e for e in estaciones if e["provincia"] == "Madrid")
