@@ -31,6 +31,15 @@ cada conjunto de datos.
 | ITV CLM | https://datosabiertos.castillalamancha.es/conjunto-datos/estaciones-de-itv-autorizadas-en-el-territorio-de-castilla-la-mancha | CSV/XLSX | 2026 | CC BY-SA 3.0 ES |
 | ITV Aragón | https://www.aragon.es/itv/directorio-de-estaciones | HTML | 2025 | CC BY 4.0 |
 | ITV Madrid | https://www.comunidad.madrid/industria/inspeccion-tecnica-vehiculos-itv | HTML | Variable | Reutilización según aviso legal |
+| ITV Cataluña (7dyp-y4dd) | https://analisi.transparenciacatalunya.cat/api/v3/views/7dyp-y4dd/export.csv?accessType=DOWNLOAD | CSV/JSON Socrata | Variable | Condiciones de uso de los datos abiertos de la Generalitat (ficha Socrata: «See Terms of Use», atribución Departament d'Empresa i Treball) |
+| ITV Comunitat Valenciana (tmv-est-itv) | https://dadesobertes.gva.es/dataset/f5b0a27c-0ae5-41a4-93bb-d18ea34243ec | CSV/JSON | Variable | CC BY (Creative Commons Attribution) |
+| ITV Extremadura | https://www.juntaex.es/documents/77055/5801338/Estaciones_ITV.xlsx | XLSX | Variable | Documento oficial de la Junta de Extremadura; no declara licencia de reutilización |
+
+Fuentes descartadas en la captura del 2027-01-01 (se publican en `cobertura.json`
+como ausentes con su motivo): Andalucía, Región de Murcia, Canarias, Illes Balears,
+Ceuta y Melilla no ofrecen listado oficial reutilizable de estaciones en sus
+portales de datos abiertos. El directorio de AECA-ITV no da licencia de
+reutilización: no se usa para publicar registros nuevos.
 
 Notas de extracción:
 - No todas las comunidades publican un directorio completo de estaciones ITV en

@@ -1,4 +1,5 @@
 import json
+import zipfile
 from collections import Counter
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from itv_es.data.estaciones import (
     COMUNIDAD_AUTONOMA_CATALUNA,
     FUENTE_URL_CATALUNA,
     EstacionInvalidaError,
+    COMUNIDADES,
     extraer_fichas,
     extraer_marcadores,
     recolectar_estaciones,
@@ -16,8 +18,13 @@ from itv_es.data.estaciones import (
     recolectar_estaciones_aragon,
     recolectar_estaciones_castilla_la_mancha,
     recolectar_estaciones_castilla_leon,
+    recolectar_estaciones_extremadura,
     recolectar_estaciones_madrid,
+    recolectar_estaciones_valencia,
+    recolectar_desde_manifiesto,
     serializar_dataset,
+    construir_cobertura,
+    validar_dataset,
 )
 
 FIXTURES = Path(__file__).parent / "fixtures" / "itv_cataluna"
@@ -66,11 +73,22 @@ PARTE_3 = {
         "https://www.comunidad.madrid/",
     ),
 }
+# Comunidades de la última parte (Cataluña, C. Valenciana y Extremadura).
+PARTE_3_FINAL = {
+    "Cataluña": ("itv_cataluna/estaciones.csv", recolectar_estaciones, "es-ct-", 8,
+                 "https://analisi.transparenciacatalunya.cat/"),
+    "Comunitat Valenciana": ("itv_valencia/estaciones.json", recolectar_estaciones_valencia,
+                             "es-vc-", 8, "https://dadesobertes.gva.es/"),
+    "Extremadura": ("itv_extremadura/estaciones.xlsx", recolectar_estaciones_extremadura,
+                    "es-ex-", 7, "https://www.juntaex.es/"),
+}
+CONTEO_PARTE_3_FINAL = {"Cataluña": 50, "Comunitat Valenciana": 43, "Extremadura": 22}
 COMUNIDADES_PARTE_3 = tuple(PARTE_3)
 CONTEO_PARTE_3 = {
     "Castilla y León": 41, "Aragón": 35, "Castilla-La Mancha": 60, "Comunidad de Madrid": 84,
 }
 FUENTE_PREFIJO_PARTE_3 = {comunidad: datos[3] for comunidad, datos in PARTE_3.items()}
+FUENTE_PREFIJO_FINAL = {comunidad: datos[4] for comunidad, datos in PARTE_3_FINAL.items()}
 CAMPOS_OBLIGATORIOS = (
     "id", "nombre", "municipio", "provincia", "comunidad_autonoma", "fuente_url", "capturado_en",
 )
@@ -295,25 +313,31 @@ def test_dataset_esquema_y_orden():
     registros = [json.loads(linea.rstrip(",")) for linea in lineas[1:-1]]
     # Un registro por línea, sin sangrado.
     assert len(lineas) == len(registros) + 2
-    assert len(registros) == sum(CONTEO_AECA.values()) + sum(CONTEO_PARTE_3.values())
+    assert len(registros) == (
+        sum(CONTEO_AECA.values())
+        + sum(CONTEO_PARTE_3.values())
+        + sum(CONTEO_PARTE_3_FINAL.values())
+    )
 
     for registro in registros:
         assert list(registro) == CAMPOS
         for campo in CAMPOS_OBLIGATORIOS:
             assert registro[campo] not in (None, "")
         comunidad = registro["comunidad_autonoma"]
-        assert comunidad in (*COMUNIDADES_PARTE_2, *COMUNIDADES_PARTE_3)
+        assert comunidad in (*COMUNIDADES_PARTE_2, *COMUNIDADES_PARTE_3, *PARTE_3_FINAL)
         if comunidad in COMUNIDADES_PARTE_2:
             assert registro["fuente_url"].startswith("https://www.aeca-itv.com/map-location/")
         else:
             assert not registro["fuente_url"].startswith("https://www.aeca-itv.com/")
-            assert registro["fuente_url"].startswith(FUENTE_PREFIJO_PARTE_3[comunidad])
+            prefijo = {**FUENTE_PREFIJO_PARTE_3, **FUENTE_PREFIJO_FINAL}[comunidad]
+            assert registro["fuente_url"].startswith(prefijo)
 
     ids = [registro["id"] for registro in registros]
     assert ids == sorted(ids)
     assert len(set(ids)) == len(ids)
     conteo = Counter(CONTEO_AECA)
     conteo.update(CONTEO_PARTE_3)
+    conteo.update(CONTEO_PARTE_3_FINAL)
     assert Counter(registro["comunidad_autonoma"] for registro in registros) == conteo
 
     # El fichero incluye, byte a byte, los registros que produce el módulo.
@@ -392,3 +416,114 @@ def test_aeca_usa_los_campos_reales_de_la_fuente():
     marcador = extraer_marcadores(AECA_INDICE)[0]
     assert {"post_name", "post_title", "data_tags", "pin_city"} <= set(marcador)
     assert "63" in marcador["data_tags"]  # etiqueta de Galicia en el filtro del índice
+
+
+
+DATOS = Path(__file__).resolve().parents[1] / "src" / "itv_es" / "data"
+MANIFIESTO = FIXTURES_DIR / "fuentes.json"
+COMUNIDADES_AUSENTES = {"Andalucía", "Canarias", "Ceuta", "Illes Balears", "Melilla",
+                        "Región de Murcia"}
+
+
+def _parte_3_final(comunidad):
+    ruta, recolectar = PARTE_3_FINAL[comunidad][:2]
+    return recolectar(FIXTURES_DIR / ruta, capturado_en=PARTE_3_CAPTURADO)
+
+
+def test_fuentes_parte_3_final_normalizan_y_ordenan():
+    for comunidad, (_, _, prefijo, esperadas, _) in PARTE_3_FINAL.items():
+        estaciones = _parte_3_final(comunidad)
+        ids = [e["id"] for e in estaciones]
+        assert len(estaciones) == esperadas and ids == sorted(ids) and len(set(ids)) == esperadas
+        for e in estaciones:
+            assert list(e) == CAMPOS and e["id"].startswith(prefijo)
+            assert all(e[c] not in (None, "") for c in CAMPOS_OBLIGATORIOS)
+            assert e["comunidad_autonoma"] == comunidad
+
+
+def test_cataluna_csv_puntos_de_millar_y_ceros_perdidos():
+    estaciones = {e["id"]: e for e in _parte_3_final("Cataluña")}
+    # En el CSV, 41.399.458 son 41399458 microgrados (41,399458).
+    assert estaciones["es-ct-b16"]["lat"] == 41.399458
+    assert estaciones["es-ct-b16"]["lon"] == 2.163486
+    assert estaciones["es-ct-b16"]["telefono"] is None  # la fuente no lo publica
+    # La fuente pierde ceros finales (413.028 es 41,302800): manda el enlace del mapa.
+    assert estaciones["es-ct-b07"]["lat"] == 41.3028
+    assert estaciones["es-ct-b07"]["lon"] == 2.019474
+
+
+def test_valencia_extremadura_y_fixtures_usan_campos_reales():
+    valencia = {e["id"]: e for e in _parte_3_final("Comunitat Valenciana")}
+    assert valencia["es-vc-356"]["provincia"] == "Castellón"
+    assert valencia["es-vc-356"]["codigo_postal"] == "12006"
+    assert valencia["es-vc-354"]["municipio"] == "Pilar de la Horadada"
+    assert valencia["es-vc-354"]["codigo_postal"] is None  # la fuente publica 0
+    assert valencia["es-vc-354"]["telefono"] is None
+    recurso = json.loads((FIXTURES_DIR / PARTE_3_FINAL["Comunitat Valenciana"][0]).read_text())
+    assert list(recurso) == ["data"] and set(recurso["data"][0]) == {
+        "tipo_estacion", "provincia", "municipio", "cp", "direccion", "num_estacion",
+        "horarios", "email"}
+
+    extremadura = {e["id"]: e for e in _parte_3_final("Extremadura")}
+    assert extremadura["es-ex-0602"]["direccion"] == (
+        "Polígono Industrial El Nevero, Avda. Miguel Fabra, s/n")
+    assert extremadura["es-ex-0602"]["telefono"] == "924 01 37 06 / 924 01 37 07"
+    assert extremadura["es-ex-1009"]["provincia"] == "Cáceres"
+    # El CP de Almendralejo solo aparece en la fila de su estación móvil adscrita.
+    assert extremadura["es-ex-0607"]["municipio"] == "Almendralejo"
+    assert extremadura["es-ex-0607"]["codigo_postal"] == "06200"
+    # Las estaciones móviles adscritas no tienen dirección ni teléfono propios.
+    assert not {"es-ex-0652", "es-ex-0656", "es-ex-0654"} & set(extremadura)
+
+    with zipfile.ZipFile(FIXTURES_DIR / PARTE_3_FINAL["Extremadura"][0]) as libro:
+        hoja = libro.read("xl/worksheets/sheet1.xml").decode("utf-8")
+    assert all(c in hoja for c in ("NOMBRE", "GESTIÓN", "Nº ESTACIÓN", "DIRECCIÓN"))
+    cabecera = (FIXTURES_DIR / PARTE_3_FINAL["Cataluña"][0]).read_text(encoding="utf-8")
+    assert '"Estació","Denominació"' in cabecera
+    assert '"Localitzador a Google Maps"' in cabecera
+
+
+def test_cobertura_publicada_ordenada_y_con_motivos():
+    cobertura = json.loads((DATOS / "cobertura.json").read_text(encoding="utf-8"))
+    ids = [entrada["id"] for entrada in cobertura]
+    assert ids == sorted(ids) and len(set(ids)) == len(ids) == 19
+    ausentes = {e["comunidad"]: e["motivo"] for e in cobertura if not e["incluida"]}
+    assert set(ausentes) == COMUNIDADES_AUSENTES and all(ausentes.values())
+    incluidas = {e["comunidad"]: e["registros"] for e in cobertura if e["incluida"]}
+    assert incluidas == {**incluidas, **CONTEO_PARTE_3_FINAL}
+
+
+def test_manifiesto_llama_a_todas_las_fuentes():
+    estaciones = recolectar_desde_manifiesto(MANIFIESTO)
+    comunidades = Counter(e["comunidad_autonoma"] for e in estaciones)
+    assert set(comunidades) == {c[0] for c in COMUNIDADES.values()} - COMUNIDADES_AUSENTES
+    for comunidad, (_, _, _, esperadas, _) in PARTE_3_FINAL.items():
+        assert comunidades[comunidad] == esperadas
+    assert comunidades["Castilla-La Mancha"] == 6 and comunidades["Aragón"] == 6
+    ids = [e["id"] for e in estaciones]
+    assert ids == sorted(ids) and len(set(ids)) == len(ids)
+    validar_dataset(estaciones, construir_cobertura(estaciones))
+
+
+def test_manifiesto_falla_si_falta_una_fuente(tmp_path):
+    datos = json.loads(MANIFIESTO.read_text(encoding="utf-8"))
+    del datos["fuentes"]["extremadura"]
+    ruta = tmp_path / "fuentes.json"
+    ruta.write_text(json.dumps(datos), encoding="utf-8")
+    with pytest.raises(EstacionInvalidaError, match="Faltan fuentes"):
+        recolectar_desde_manifiesto(ruta)
+
+
+def test_validar_dataset_detecta_dataset_invalido():
+    estaciones = recolectar_desde_manifiesto(MANIFIESTO)
+    cobertura = construir_cobertura(estaciones)
+    with pytest.raises(EstacionInvalidaError, match="ordenado"):
+        validar_dataset(list(reversed(estaciones)), cobertura)
+    with pytest.raises(EstacionInvalidaError, match="duplicado"):
+        validar_dataset(estaciones + [estaciones[0]], cobertura)
+    sin_url_cita = [{k: v for k, v in estaciones[0].items() if k != "url_cita"}, *estaciones[1:]]
+    with pytest.raises(EstacionInvalidaError, match="campos"):
+        validar_dataset(sin_url_cita, cobertura)
+    sin_motivo = [dict(e, motivo=None) if not e["incluida"] else e for e in cobertura]
+    with pytest.raises(EstacionInvalidaError, match="motivo"):
+        validar_dataset(estaciones, sin_motivo)

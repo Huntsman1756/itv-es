@@ -27,6 +27,9 @@ import html
 import io
 import json
 import re
+import xml.etree.ElementTree as ET
+import zipfile
+from collections import Counter
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -76,12 +79,14 @@ def _coordenada(fila: dict[str, Any], campo: str, idx: int, limite: float) -> fl
             f"Registro {fila.get('estaci') or idx} (índice {idx}): campo obligatorio "
             f"'{campo}' ausente, vacío o no textual: {valor!r}"
         )
-    if not _RE_ENTERO.match(valor.strip()):
+    # La exportación CSV publica puntos de millar: 41.399.458 son 41399458 microgrados.
+    limpio = valor.strip().replace(".", "")
+    if not _RE_ENTERO.match(limpio):
         raise EstacionInvalidaError(
             f"Registro {fila.get('estaci') or idx} (índice {idx}): campo '{campo}' "
             f"no es un entero de microgrados: {valor!r}"
         )
-    numero = round(int(valor) / 1_000_000, 6)
+    numero = round(int(limpio) / 1_000_000, 6)
     if not -limite <= numero <= limite:
         raise EstacionInvalidaError(
             f"Registro {fila.get('estaci') or idx} (índice {idx}): campo '{campo}' "
@@ -90,7 +95,10 @@ def _coordenada(fila: dict[str, Any], campo: str, idx: int, limite: float) -> fl
     return numero
 
 
-def _telefono(fila: dict[str, Any], idx: int) -> str:
+def _telefono(fila: dict[str, Any], idx: int) -> str | None:
+    if "tel_atenc_public" not in fila:
+        # La fuente no publica teléfono para algunas estaciones (2 de 50 en Cataluña).
+        return None
     valor = fila.get("tel_atenc_public")
     if not isinstance(valor, str) or not valor.strip():
         raise EstacionInvalidaError(
@@ -98,6 +106,24 @@ def _telefono(fila: dict[str, Any], idx: int) -> str:
             f"'tel_atenc_public' (teléfono) ausente, vacío o no textual: {valor!r}"
         )
     return " ".join(valor.split())
+
+
+_RE_MAPA = re.compile(r"q=(-?\d+(?:\.\d+)?)\+(-?\d+(?:\.\d+)?)")
+
+
+def _coordenadas(fila: dict[str, Any], idx: int) -> tuple[float, float]:
+    """Latitud y longitud en grados decimales: la fuente publica los microgrados
+    sin ceros finales (``4.189.709`` es 41,897090), y el enlace de Google Maps del
+    registro conserva los decimales originales cuando está."""
+    lat = _coordenada(fila, "lat", idx, 90)
+    lon = _coordenada(fila, "long", idx, 180)
+    enlace = fila.get("localitzador_a_google_maps")
+    if isinstance(enlace, dict):
+        enlace = enlace.get("url")
+    coincide = _RE_MAPA.search(enlace) if isinstance(enlace, str) else None
+    if coincide is None:
+        return lat, lon
+    return round(float(coincide.group(1)), 6), round(float(coincide.group(2)), 6)
 
 
 def _validar_capturado(capturado_en: str) -> str:
@@ -118,6 +144,22 @@ def _es_ruta(texto: str) -> bool:
         return False
 
 
+# Cabeceras de la exportación CSV de Socrata (mismos datos que la fuente JSON).
+_COLUMNAS_CSV_CATALUNA = {
+    "Estació": "estaci",
+    "Denominació": "denominaci",
+    "Operador": "operador",
+    "Adreça": "adre_a",
+    "CP": "cp",
+    "Municipi": "municipi",
+    "Tel. Atenc. Public": "tel_atenc_public",
+    "Latitud": "lat",
+    "Longitud": "long",
+    "Serveis Territorials": "serveis_territorials",
+    "Localitzador a Google Maps": "localitzador_a_google_maps",
+}
+
+
 def _cargar_filas(origen: str | Path | list[dict[str, Any]]) -> list[Any]:
     if isinstance(origen, list):
         return origen
@@ -132,8 +174,20 @@ def _cargar_filas(origen: str | Path | list[dict[str, Any]]) -> list[Any]:
             raise EstacionInvalidaError(
                 f"Entrada no soportada: {type(origen).__name__}; se espera ruta, JSON o lista"
             )
+    except OSError as exc:
+        raise EstacionInvalidaError(f"No se pudo leer el JSON de la fuente: {exc}") from exc
+    if contenido.lstrip().startswith('"Estació"'):
+        return [
+            {
+                _COLUMNAS_CSV_CATALUNA.get(clave, clave): valor
+                for clave, valor in fila.items()
+                if valor != ""  # celda vacía = campo ausente, igual que en la fuente JSON
+            }
+            for fila in csv.DictReader(io.StringIO(contenido))
+        ]
+    try:
         return json.loads(contenido)
-    except (OSError, json.JSONDecodeError) as exc:
+    except json.JSONDecodeError as exc:
         raise EstacionInvalidaError(f"No se pudo leer el JSON de la fuente: {exc}") from exc
 
 
@@ -154,6 +208,7 @@ def _normalizar(
         raise EstacionInvalidaError(
             f"Registro {centro} (índice {idx}): código postal inesperado: {codigo_postal!r}"
         )
+    coordenadas = _coordenadas(fila, idx)
     return {
         "id": f"es-ct-{centro.lower()}",
         "nombre": _texto(fila, "denominaci", idx),
@@ -163,8 +218,8 @@ def _normalizar(
         "municipio": _texto(fila, "municipi", idx),
         "provincia": _texto(fila, "serveis_territorials", idx),
         "comunidad_autonoma": COMUNIDAD_AUTONOMA_CATALUNA,
-        "lat": _coordenada(fila, "lat", idx, 90),
-        "lon": _coordenada(fila, "long", idx, 180),
+        "lat": coordenadas[0],
+        "lon": coordenadas[1],
         "telefono": _telefono(fila, idx),
         "url_cita": None,
         "fuente_url": fuente_url,
@@ -729,3 +784,310 @@ def recolectar_estaciones_aragon(origen, *, capturado_en):
             f"es-ar-{codigo}", nombre, operador, direccion, sufijo.group(1), municipio,
             provincia, "Aragón", telefono, url, capturado))
     return _validar_y_ordenar(estaciones)
+
+
+# ---------------------------------------------------------------------------
+# Fuentes oficiales de la parte 3: C. Valenciana y Extremadura
+# ---------------------------------------------------------------------------
+
+DIRECTORIO_DATOS = Path(__file__).resolve().parent
+
+FUENTE_URL_VALENCIA = (
+    "https://dadesobertes.gva.es/dataset/f5b0a27c-0ae5-41a4-93bb-d18ea34243ec/resource/"
+    "d33abc4d-daa6-4977-a4c8-499e626d27b3/download/estaciones-itv.json"
+)
+FUENTE_URL_EXTREMADURA = "https://www.juntaex.es/documents/77055/5801338/Estaciones_ITV.xlsx"
+
+_PROVINCIAS_VALENCIA = {"ALICANTE": "Alicante", "CASTELLÓN": "Castellón", "VALENCIA": "Valencia"}
+_CAMPOS_VALENCIA = ("tipo_estacion", "provincia", "municipio", "cp", "direccion", "num_estacion",
+                    "email")
+_XLSX = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+_CABECERA_EXTREMADURA = ("NOMBRE", "GESTIÓN", "Nº ESTACIÓN", "CORREO ELECTRÓNICO", "TELÉFONO",
+                         "DIRECCIÓN")
+_PROVINCIAS_EXTREMADURA = {"06": "Badajoz", "10": "Cáceres"}
+_RE_CP_MUNICIPIO = re.compile(r"^(\d{5})\s+(.+)$")
+
+
+def recolectar_estaciones_valencia(origen, *, capturado_en):
+    """Estaciones de la Comunitat Valenciana (dadesobertes.gva.es, CC BY).
+
+    La ficha no publica teléfono ni coordenadas y el operador es el dominio de
+    ``email``; el código postal ``0`` de las estaciones móviles y agrícolas es ``null``.
+    """
+    capturado = _validar_capturado(capturado_en)
+    filas = _cargar_filas(origen)
+    if isinstance(filas, dict) and isinstance(filas.get("data"), list):
+        filas = filas["data"]  # la ficha JSON de GVA envuelve la lista en "data"
+    if not isinstance(filas, list):
+        raise EstacionInvalidaError(f"Fuente de Valencia inesperada: {type(filas).__name__}")
+    estaciones = []
+    for idx, fila in enumerate(filas):
+        datos = {c: _campo_texto(fila, c, c, f"Fila {idx}") for c in _CAMPOS_VALENCIA}
+        provincia = _PROVINCIAS_VALENCIA.get(datos["provincia"].upper())
+        if provincia is None:
+            raise EstacionInvalidaError(f"Fila {idx}: provincia inesperada: {datos['provincia']!r}")
+        estaciones.append(_nueva_estacion(
+            f"es-vc-{datos['num_estacion']}", f"ITV {datos['num_estacion']}",
+            datos["email"].rsplit("@", 1)[-1].split(".")[0], datos["direccion"],
+            None if datos["cp"] == "0" else datos["cp"].zfill(5),
+            _titulo_es(datos["municipio"]), provincia, "Comunitat Valenciana", None,
+            FUENTE_URL_VALENCIA, capturado))
+    return _validar_y_ordenar(estaciones)
+
+
+def _filas_xlsx(origen):
+    """Filas de la primera hoja de un XLSX como listas de textos (stdlib)."""
+    datos = Path(origen).read_bytes() if isinstance(origen, (str, Path)) else origen
+    try:
+        with zipfile.ZipFile(io.BytesIO(datos)) as libro:
+            compartidas = []
+            if "xl/sharedStrings.xml" in libro.namelist():
+                raiz = ET.fromstring(libro.read("xl/sharedStrings.xml"))
+                compartidas = ["".join(t.text or "" for t in si.iter(_XLSX + "t")) for si in raiz]
+            hoja = ET.fromstring(libro.read("xl/worksheets/sheet1.xml"))
+    except (zipfile.BadZipFile, KeyError, ET.ParseError) as exc:
+        raise EstacionInvalidaError(f"XLSX ilegible: {exc}") from exc
+    filas = []
+    for fila in hoja.iter(_XLSX + "row"):
+        valores = [""] * 6
+        for celda in fila.iter(_XLSX + "c"):
+            columna = 0
+            for letra in "".join(c for c in celda.get("r", "A") if c.isalpha()):
+                columna = columna * 26 + (ord(letra) - ord("A") + 1)
+            valor = celda.find(_XLSX + "v")
+            if celda.get("t") == "inlineStr":
+                texto = "".join(t.text or "" for t in celda.iter(_XLSX + "t"))
+            elif valor is None or valor.text is None:
+                texto = ""
+            else:
+                texto = compartidas[int(valor.text)] if celda.get("t") == "s" else valor.text
+            if 1 <= columna <= 6:
+                valores[columna - 1] = texto
+        filas.append(valores)
+    if not filas or tuple(filas[0]) != _CABECERA_EXTREMADURA:
+        raise EstacionInvalidaError(
+            f"XLSX sin la cabecera {list(_CABECERA_EXTREMADURA)}: {filas[:1]!r}")
+    return filas[1:]
+
+
+def _partir_direccion(lineas):
+    """Separa las líneas de dirección del par «CP municipio» que las cierra."""
+    for posicion, linea in enumerate(lineas):
+        coincide = _RE_CP_MUNICIPIO.match(linea)
+        if coincide:
+            resto = [otra for indice, otra in enumerate(lineas) if indice != posicion]
+            return resto, coincide.group(1), coincide.group(2)
+    return lineas, None, None
+
+
+def recolectar_estaciones_extremadura(origen, *, capturado_en):
+    """Estaciones de Extremadura desde el XLSX oficial de la Junta.
+
+    Cada estación ocupa varias filas: la primera trae nombre, gestión, número,
+    teléfono y la primera línea de dirección, y las siguientes (sin nombre) añaden
+    teléfonos y dirección hasta la línea «CP municipio». Las «estaciones móviles
+    adscritas» no se publican (no tienen dirección ni teléfono propios), pero su
+    fila sirve de respaldo cuando falta el CP en las filas propias.
+    """
+    capturado = _validar_capturado(capturado_en)
+    bloques = []
+    for fila in _filas_xlsx(origen):
+        celdas = [" ".join((valor or "").split()) for valor in fila]
+        if celdas[0].startswith("Estación de ITV de"):
+            bloques.append([celdas])
+        elif bloques:
+            bloques[-1].append(celdas)
+
+    estaciones = []
+    for bloque in bloques:
+        nombre, gestion, numero, _correo, telefono, direccion = bloque[0]
+        if not numero:
+            raise EstacionInvalidaError(f"Estación de Extremadura sin número: {nombre!r}")
+        continuacion = [fila for fila in bloque[1:] if not fila[0]]
+        lineas = [linea for linea in [direccion] + [f[5] for f in continuacion] if linea]
+        resto, cp, municipio = _partir_direccion(lineas)
+        if cp is None:
+            for fila in bloque[1:]:
+                _, cp, municipio = _partir_direccion([fila[5]] if fila[5] else [])
+                if cp is not None:
+                    break
+        provincia = _PROVINCIAS_EXTREMADURA.get((cp or "")[:2])
+        if provincia is None or municipio is None:
+            raise EstacionInvalidaError(f"Estación {numero} sin código postal de Extremadura")
+        telefonos = [t for t in [telefono] + [f[4] for f in continuacion] if t]
+        estaciones.append(_nueva_estacion(
+            f"es-ex-{numero}", nombre, gestion or None, ", ".join(resto), cp,
+            _titulo_es(municipio), provincia, "Extremadura", " / ".join(telefonos) or None,
+            FUENTE_URL_EXTREMADURA, capturado))
+    return _validar_y_ordenar(estaciones)
+
+
+# ---------------------------------------------------------------------------
+# Cobertura, manifiesto de fuentes y dataset publicado
+# ---------------------------------------------------------------------------
+
+CAMPOS_ESTACION = (
+    "id", "nombre", "operador", "direccion", "codigo_postal", "municipio", "provincia",
+    "comunidad_autonoma", "lat", "lon", "telefono", "url_cita", "fuente_url", "capturado_en",
+)
+CAMPOS_ESTACION_OBLIGATORIOS = (
+    "id", "nombre", "municipio", "provincia", "comunidad_autonoma", "fuente_url", "capturado_en",
+)
+_SIN_LISTADO = "Sin listado oficial de estaciones ITV reutilizable en el portal de datos abiertos"
+_SIN_LISTADO_LOCAL = "Sin listado oficial de estaciones ITV reutilizable localizado"
+_LICENCIA_AECA = ("Directorio AECA-ITV: sin licencia de reutilización "
+                  "(pendiente de sustituir por fuente oficial)")
+# id: (comunidad, licencia o None, motivo si no hay listado oficial reutilizable)
+COMUNIDADES = {
+    "es-an": ("Andalucía", None, _SIN_LISTADO), "es-ar": ("Aragón", "CC BY 4.0", None),
+    "es-as": ("Asturias", _LICENCIA_AECA, None), "es-cb": ("Cantabria", _LICENCIA_AECA, None),
+    "es-ce": ("Ceuta", None, _SIN_LISTADO_LOCAL),
+    "es-cl": ("Castilla y León", "CC BY 4.0", None),
+    "es-cm": ("Castilla-La Mancha", "CC BY-SA 3.0 ES", None),
+    "es-cn": ("Canarias", None, "El portal de datos abiertos solo publica estadísticas "
+              "de inspecciones, no de estaciones"),
+    "es-ct": ("Cataluña", "Condiciones de uso de los datos abiertos de la Generalitat", None),
+    "es-ex": ("Extremadura", "Documento oficial de la Junta de Extremadura; "
+              "sin licencia explícita de reutilización", None),
+    "es-ga": ("Galicia", _LICENCIA_AECA, None), "es-nc": ("Navarra", _LICENCIA_AECA, None),
+    "es-pv": ("País Vasco", _LICENCIA_AECA, None), "es-ri": ("La Rioja", _LICENCIA_AECA, None),
+    "es-ib": ("Illes Balears", None, "Sin listado oficial reutilizable localizado "
+              "(el portal de datos abiertos no responde)"),
+    "es-mc": ("Región de Murcia", None, _SIN_LISTADO),
+    "es-md": ("Comunidad de Madrid", "Aviso legal de la Comunidad de Madrid", None),
+    "es-ml": ("Melilla", None, _SIN_LISTADO_LOCAL),
+    "es-vc": ("Comunitat Valenciana", "CC BY", None),
+}
+# Fuentes que el manifiesto debe declarar y que el recolector llama siempre.
+FUENTES_MANIFIESTO = ("cataluna", "aeca", "castilla_leon", "castilla_la_mancha", "madrid",
+                      "aragon", "valencia", "extremadura")
+
+
+def construir_cobertura(estaciones):
+    """Cobertura por comunidad: incluidas con su recuento y ausentes con su motivo."""
+    cubiertas = Counter(estacion["comunidad_autonoma"] for estacion in estaciones)
+    conocidas = {datos[0] for datos in COMUNIDADES.values()}
+    desconocidas = sorted(set(cubiertas) - conocidas)
+    if desconocidas:
+        raise EstacionInvalidaError(f"Comunidades desconocidas en el dataset: {desconocidas}")
+    cobertura = []
+    for cid, (comunidad, licencia, motivo) in COMUNIDADES.items():
+        incluidas = cubiertas.get(comunidad, 0)
+        if not incluidas and not motivo:
+            raise EstacionInvalidaError(f"Comunidad {comunidad} sin registros y sin motivo")
+        cobertura.append({
+            "id": cid, "comunidad": comunidad, "incluida": bool(incluidas),
+            "registros": incluidas, "licencia": licencia if incluidas else None,
+            "motivo": None if incluidas else motivo,
+        })
+    return sorted(cobertura, key=lambda entrada: entrada["id"])
+
+
+def validar_dataset(estaciones, cobertura):
+    """Valida el dataset publicado y su cobertura; aborta con ``EstacionInvalidaError``."""
+    if not isinstance(estaciones, list) or not estaciones:
+        raise EstacionInvalidaError("El dataset debe ser una lista JSON no vacía de estaciones")
+    ids = []
+    for idx, estacion in enumerate(estaciones):
+        if not isinstance(estacion, dict) or tuple(estacion) != CAMPOS_ESTACION:
+            raise EstacionInvalidaError(
+                f"Registro índice {idx}: se esperaban los campos {list(CAMPOS_ESTACION)}"
+            )
+        faltan = [c for c in CAMPOS_ESTACION_OBLIGATORIOS if estacion[c] in (None, "")]
+        if faltan:
+            raise EstacionInvalidaError(f"Registro {estacion['id']}: faltan campos {faltan}")
+        ids.append(estacion["id"])
+    if len(set(ids)) != len(ids):
+        raise EstacionInvalidaError("Identificador duplicado en el dataset")
+    if ids != sorted(ids):
+        raise EstacionInvalidaError("El dataset no está ordenado por id")
+    if not isinstance(cobertura, list) or not cobertura:
+        raise EstacionInvalidaError("La cobertura debe ser una lista JSON no vacía")
+    ids_cobertura = [entrada.get("id") for entrada in cobertura]
+    if ids_cobertura != sorted(set(ids_cobertura)) or set(ids_cobertura) != set(COMUNIDADES):
+        raise EstacionInvalidaError("La cobertura debe cubrir todas las comunidades por id único")
+    cubiertas = Counter(estacion["comunidad_autonoma"] for estacion in estaciones)
+    incluidas_cobertura = set()
+    for entrada in cobertura:
+        comunidad = COMUNIDADES[entrada["id"]][0]
+        if entrada.get("comunidad") != comunidad:
+            raise EstacionInvalidaError(f"Cobertura {entrada['id']}: comunidad inesperada")
+        if entrada.get("incluida"):
+            incluidas_cobertura.add(comunidad)
+            if entrada.get("registros") != cubiertas.get(comunidad, 0):
+                raise EstacionInvalidaError(f"Cobertura {entrada['id']}: recuento no coincide")
+        elif cubiertas.get(comunidad) or not entrada.get("motivo"):
+            raise EstacionInvalidaError(
+                f"Cobertura {entrada['id']}: ausencia sin motivo o con registros"
+            )
+    if set(cubiertas) != incluidas_cobertura:
+        raise EstacionInvalidaError("Hay comunidades del dataset marcadas como no incluidas")
+
+
+def recolectar_desde_manifiesto(origen):
+    """Recolecta todas las fuentes declaradas en un manifiesto JSON y las une por ``id``."""
+    ruta = Path(origen)
+    try:
+        datos = json.loads(ruta.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise EstacionInvalidaError(f"No se pudo leer el manifiesto {ruta}: {exc}") from exc
+    if not isinstance(datos, dict) or not isinstance(datos.get("fuentes"), dict):
+        raise EstacionInvalidaError("El manifiesto debe declarar 'capturado_en' y 'fuentes'")
+    capturado = _validar_capturado(datos.get("capturado_en"))
+    fuentes = datos["fuentes"]
+    faltan = [nombre for nombre in FUENTES_MANIFIESTO if nombre not in fuentes]
+    if faltan:
+        raise EstacionInvalidaError(f"Faltan fuentes en el manifiesto: {faltan}")
+
+    def camino(nombre, posicion=None):
+        valor = fuentes[nombre]
+        if posicion is not None:
+            if not isinstance(valor, list) or len(valor) <= posicion:
+                raise EstacionInvalidaError(f"La fuente {nombre!r} debe declarar una lista")
+            valor = valor[posicion]
+        if not isinstance(valor, str) or not valor:
+            raise EstacionInvalidaError(f"Fuente {nombre!r} sin ruta de fichero")
+        return Path(valor) if Path(valor).is_absolute() else ruta.parent / valor
+
+    estaciones = []
+    estaciones += recolectar_estaciones_aeca(camino("aeca", 0), camino("aeca", 1),
+                                             capturado_en=capturado)
+    for nombre, recolectar in (
+        ("cataluna", recolectar_estaciones),
+        ("castilla_leon", recolectar_estaciones_castilla_leon),
+        ("castilla_la_mancha", recolectar_estaciones_castilla_la_mancha),
+        ("madrid", recolectar_estaciones_madrid),
+        ("aragon", recolectar_estaciones_aragon),
+        ("valencia", recolectar_estaciones_valencia),
+        ("extremadura", recolectar_estaciones_extremadura),
+    ):
+        estaciones += recolectar(camino(nombre), capturado_en=capturado)
+    ids = [estacion["id"] for estacion in estaciones]
+    if len(set(ids)) != len(ids):
+        raise EstacionInvalidaError("Identificador duplicado entre fuentes")
+    return sorted(estaciones, key=lambda estacion: estacion["id"])
+
+
+def escribir_dataset(directorio, estaciones, cobertura):
+    """Escribe ``estaciones.json`` y ``cobertura.json`` con un registro por línea."""
+    destino = Path(directorio)
+    destino.mkdir(parents=True, exist_ok=True)
+    (destino / "estaciones.json").write_text(serializar_dataset(estaciones), encoding="utf-8")
+    (destino / "cobertura.json").write_text(serializar_dataset(cobertura), encoding="utf-8")
+
+
+def validar_ficheros(directorio):
+    """Valida ``estaciones.json`` y ``cobertura.json`` publicados en ``directorio``."""
+    ruta = Path(directorio)
+    try:
+        estaciones = json.loads((ruta / "estaciones.json").read_text(encoding="utf-8"))
+        cobertura = json.loads((ruta / "cobertura.json").read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise EstacionInvalidaError(f"No se pudo leer el dataset de {ruta}: {exc}") from exc
+    validar_dataset(estaciones, cobertura)
+    return {
+        "ok": True,
+        "registros": len(estaciones),
+        "comunidades_incluidas": sorted(e["comunidad"] for e in cobertura if e["incluida"]),
+        "comunidades_ausentes": sorted(e["comunidad"] for e in cobertura if not e["incluida"]),
+    }
