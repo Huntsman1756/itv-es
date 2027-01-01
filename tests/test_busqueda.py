@@ -1,0 +1,76 @@
+import pytest
+
+from itv_es.core.busqueda import buscar, buscar_cercanas, sugerencias
+
+
+def test_buscar_por_municipio_ignora_tildes_y_mayusculas():
+    minusculas = buscar("merida")
+    mayusculas = buscar("MERIDA")
+    con_tilde = buscar("Mérida")
+    assert minusculas
+    assert minusculas == mayusculas == con_tilde
+    assert any(e["municipio"] == "Mérida" for e in minusculas)
+
+
+def test_buscar_por_codigo_postal():
+    resultados = buscar("06800")
+    assert resultados
+    assert all(e["codigo_postal"] == "06800" for e in resultados)
+    assert any(e["municipio"] == "Mérida" for e in resultados)
+    # Prefijo de código postal (provincia de Badajoz).
+    prefijo = buscar("06")
+    assert prefijo
+    assert all(e["codigo_postal"].startswith("06") for e in prefijo)
+
+
+def test_buscar_por_provincia():
+    resultados = buscar("badajoz")
+    assert resultados
+    assert all(e["provincia"] == "Badajoz" for e in resultados)
+
+
+def test_buscar_vacio_no_devuelve_nada():
+    assert buscar("") == []
+    assert buscar("   ") == []
+
+
+def test_sugerencias_ante_errata_toledo():
+    assert buscar("Toleddo") == []
+    propuestas = sugerencias("Toleddo")
+    assert propuestas
+    assert propuestas[0] == "Toledo"
+    assert "Toledo" in sugerencias("toledoo")
+
+
+def test_sugerencias_vacias():
+    assert sugerencias("") == []
+    assert sugerencias("Toledo", limite=0) == []
+
+
+def test_buscar_cercanas_ordena_por_haversine_e_incluye_distancia():
+    gijon = buscar("Gijón")[0]
+    cercanas = buscar_cercanas(gijon["lat"], gijon["lon"], limite=5)
+    assert len(cercanas) == 5
+    distancias = [e["distancia_km"] for e in cercanas]
+    assert distancias == sorted(distancias)
+    assert cercanas[0]["id"] == gijon["id"]
+    assert cercanas[0]["distancia_km"] == 0.0
+    # Gijón y Avilés están a unos 20-30 km en línea recta.
+    aviles = next(e for e in cercanas if e["municipio"] == "Avilés")
+    assert 15 < aviles["distancia_km"] < 35
+
+
+def test_buscar_cercanas_excluye_estaciones_sin_coordenadas():
+    # Mérida no tiene coordenadas en el dataset; debe quedar fuera del resultado.
+    cercanas = buscar_cercanas(38.9161, -6.3437, limite=200)
+    assert cercanas
+    assert all(e["lat"] is not None and e["lon"] is not None for e in cercanas)
+    assert all(e["municipio"] != "Mérida" for e in cercanas)
+
+
+def test_buscar_cercanas_valida_entradas():
+    with pytest.raises(ValueError):
+        buscar_cercanas(91, 0)
+    with pytest.raises(ValueError):
+        buscar_cercanas(0, 181)
+    assert buscar_cercanas(43.53, -5.70, limite=0) == []
