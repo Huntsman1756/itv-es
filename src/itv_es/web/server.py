@@ -20,6 +20,7 @@ from itv_es.core.busqueda import buscar, sugerencias
 from itv_es.core.caducidad import proxima_itv
 from itv_es.core.comparador import comparar
 from itv_es.core.estado import resumen
+from itv_es.data.estaciones import DIRECTORIO_DATOS, informe_cobertura_provincias
 from itv_es.web.page import PAGINA_HTML
 
 FUENTE_URL_CADUCIDAD = "https://www.boe.es/buscar/act.php?id=BOE-A-2017-12841"
@@ -117,10 +118,19 @@ def _estado() -> dict[str, Any]:
     return {"ok": True, "estado": "ok", "version": __version__, "datos": resumen()}
 
 
+def _informe_cobertura(query: dict[str, list[str]]) -> dict[str, Any]:
+    """Informe de cobertura por provincia a partir de los JSON publicados."""
+    datos = DIRECTORIO_DATOS
+    estaciones = json.loads((datos / "estaciones.json").read_text(encoding="utf-8"))
+    cobertura = json.loads((datos / "cobertura.json").read_text(encoding="utf-8"))
+    return informe_cobertura_provincias(estaciones, cobertura)
+
+
 RUTAS = {
     "/api/cuando": _cuando,
     "/api/estaciones": _estaciones,
     "/api/comparar": _comparar,
+    "/api/informe-cobertura": _informe_cobertura,
 }
 
 

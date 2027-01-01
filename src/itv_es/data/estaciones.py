@@ -34,6 +34,8 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from itv_es.core.comparador import COMUNIDAD_DE_PROVINCIA, PROVINCIAS_POR_CP
+
 FUENTE_URL_CATALUNA = "https://analisi.transparenciacatalunya.cat/resource/7dyp-y4dd.json"
 COMUNIDAD_AUTONOMA_CATALUNA = "Cataluña"
 
@@ -1077,6 +1079,57 @@ def escribir_dataset(directorio, estaciones, cobertura):
     (destino / "cobertura.json").write_text(serializar_dataset(cobertura), encoding="utf-8")
 
 
+def informe_cobertura_provincias(estaciones, cobertura=None):
+    """Cruza las estaciones con las 52 provincias más Ceuta y Melilla.
+
+    Devuelve el recuento por provincia, las provincias cubiertas, los huecos
+    (territorios sin ninguna estación), los huecos que contradicen la cobertura
+    declarada (comunidad marcada como incluida) y las anomalías de asignación
+    de provincia, detectadas por código postal o por comunidad.
+    """
+    recuento = dict.fromkeys(sorted(COMUNIDAD_DE_PROVINCIA), 0)
+    anomalias = []
+    for estacion in estaciones:
+        provincia = estacion["provincia"]
+        comunidad = estacion["comunidad_autonoma"]
+        codigo_postal = estacion.get("codigo_postal") or ""
+        if provincia not in recuento:
+            anomalias.append({
+                "id": estacion["id"], "provincia": provincia,
+                "comunidad_autonoma": comunidad, "codigo_postal": codigo_postal,
+                "motivo": f"provincia desconocida: {provincia!r}",
+            })
+            continue
+        recuento[provincia] += 1
+        esperado = PROVINCIAS_POR_CP.get(codigo_postal[:2])
+        if COMUNIDAD_DE_PROVINCIA[provincia] != comunidad:
+            motivo = (f"la comunidad {comunidad!r} no coincide con "
+                      f"la provincia {provincia!r}")
+        elif esperado is None and codigo_postal:
+            motivo = f"el código postal {codigo_postal!r} no es de ninguna provincia"
+        elif esperado is not None and esperado[0] != provincia:
+            motivo = (f"el código postal {codigo_postal!r} es de {esperado[0]}, "
+                      f"no de {provincia!r}")
+        else:
+            continue
+        anomalias.append({
+            "id": estacion["id"], "provincia": provincia,
+            "comunidad_autonoma": comunidad, "codigo_postal": codigo_postal,
+            "motivo": motivo,
+        })
+    incluidas = {e["comunidad"] for e in cobertura or [] if e.get("incluida")}
+    huecos = sorted(p for p, total in recuento.items() if not total)
+    return {
+        "estaciones_por_provincia": recuento,
+        "provincias_cubiertas": sorted(p for p, total in recuento.items() if total),
+        "huecos": huecos,
+        "huecos_en_comunidades_incluidas": [
+            p for p in huecos if COMUNIDAD_DE_PROVINCIA[p] in incluidas
+        ],
+        "anomalias": anomalias,
+    }
+
+
 def validar_ficheros(directorio):
     """Valida ``estaciones.json`` y ``cobertura.json`` publicados en ``directorio``."""
     ruta = Path(directorio)
@@ -1086,9 +1139,16 @@ def validar_ficheros(directorio):
     except (OSError, json.JSONDecodeError) as exc:
         raise EstacionInvalidaError(f"No se pudo leer el dataset de {ruta}: {exc}") from exc
     validar_dataset(estaciones, cobertura)
+    informe = informe_cobertura_provincias(estaciones, cobertura)
+    huecos = informe["huecos_en_comunidades_incluidas"]
+    if huecos:
+        raise EstacionInvalidaError(
+            "Provincias sin estaciones en comunidades incluidas: " + ", ".join(huecos)
+        )
     return {
         "ok": True,
         "registros": len(estaciones),
         "comunidades_incluidas": sorted(e["comunidad"] for e in cobertura if e["incluida"]),
         "comunidades_ausentes": sorted(e["comunidad"] for e in cobertura if not e["incluida"]),
+        "informe_cobertura": informe,
     }

@@ -55,6 +55,7 @@ def validar_datos(directorio: str | Path | None = None) -> dict[str, Any]:
         "tarifas": len(tarifas["tarifas"]),
         "comunidades_incluidas": estaciones["comunidades_incluidas"],
         "comunidades_ausentes": estaciones["comunidades_ausentes"],
+        "informe_cobertura": estaciones["informe_cobertura"],
     }
 
 

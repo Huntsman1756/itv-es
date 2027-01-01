@@ -45,8 +45,10 @@ def test_recoleccion_hasta_dataset_publicado(tmp_path, capsys):
     for fichero in ("estaciones.json", "cobertura.json"):
         assert (tmp_path / "segunda" / fichero).read_bytes() == (primera / fichero).read_bytes()
 
-    assert main(["datos", "validar", "--datos", str(primera)]) == 0
-    assert json.loads(capsys.readouterr().out)["ok"] is True
+    # El fixture solo cubre parte de las provincias de sus comunidades incluidas:
+    # el validador debe señalar esos huecos y fallar.
+    assert main(["datos", "validar", "--datos", str(primera)]) == 2
+    assert "sin estaciones" in capsys.readouterr().err
 
 
 def test_datos_validar_sobre_el_dataset_publicado(capsys):

@@ -31,7 +31,7 @@ PALABRA_PRECIO_LIBRE = "precio libre"
 PALABRA_SIN_VERIFICAR = "tarifa sin verificar (verificado: false)"
 
 # Prefijo de código postal (dos dígitos) → (provincia canónica, comunidad).
-_PROVINCIAS_POR_CP = {
+PROVINCIAS_POR_CP = {
     "01": ("Álava", "País Vasco"),
     "02": ("Albacete", "Castilla-La Mancha"),
     "03": ("Alicante", "Comunitat Valenciana"),
@@ -176,13 +176,13 @@ def _normalizar(texto: str) -> str:
     return " ".join(sin_tildes.lower().split())
 
 
-_COMUNIDAD_DE_PROVINCIA = {
-    provincia: comunidad for provincia, comunidad in _PROVINCIAS_POR_CP.values()
+COMUNIDAD_DE_PROVINCIA = {
+    provincia: comunidad for provincia, comunidad in PROVINCIAS_POR_CP.values()
 }
 
 
 def _construir_adyacentes() -> dict[str, tuple[str, ...]]:
-    adyacentes: dict[str, set[str]] = {p: set() for p in _COMUNIDAD_DE_PROVINCIA}
+    adyacentes: dict[str, set[str]] = {p: set() for p in COMUNIDAD_DE_PROVINCIA}
     for provincia, vecinas in _VECINAS.items():
         for vecina in vecinas:
             adyacentes[provincia].add(vecina)
@@ -193,7 +193,7 @@ def _construir_adyacentes() -> dict[str, tuple[str, ...]]:
 _ADYACENTES = _construir_adyacentes()
 
 _PROVINCIA_POR_NOMBRE = {
-    **{_normalizar(provincia): provincia for provincia in _COMUNIDAD_DE_PROVINCIA},
+    **{_normalizar(provincia): provincia for provincia in COMUNIDAD_DE_PROVINCIA},
     **_ALIAS_PROVINCIAS,
 }
 
@@ -206,7 +206,7 @@ def _tarifas_por_comunidad() -> dict[str, dict[str, Any]]:
 @lru_cache(maxsize=1)
 def _provincias_de_comunidad() -> dict[str, tuple[str, ...]]:
     provincias: dict[str, list[str]] = {}
-    for provincia, comunidad in _COMUNIDAD_DE_PROVINCIA.items():
+    for provincia, comunidad in COMUNIDAD_DE_PROVINCIA.items():
         provincias.setdefault(comunidad, []).append(provincia)
     return {comunidad: tuple(sorted(lista)) for comunidad, lista in provincias.items()}
 
@@ -222,11 +222,11 @@ def _resolver_consulta(provincia_o_cp: str) -> tuple[str, str | None]:
                 "hacen falta al menos 2 dígitos de provincia"
             )
         prefijo = texto[:2]
-        if prefijo not in _PROVINCIAS_POR_CP:
+        if prefijo not in PROVINCIAS_POR_CP:
             raise ProvinciaDesconocidaError(
                 f"código postal de provincia desconocida: {texto!r} (prefijo {prefijo})"
             )
-        return _PROVINCIAS_POR_CP[prefijo][0], (texto if len(texto) == 5 else None)
+        return PROVINCIAS_POR_CP[prefijo][0], (texto if len(texto) == 5 else None)
     provincia = _PROVINCIA_POR_NOMBRE.get(_normalizar(texto))
     if provincia is None:
         parecidas = difflib.get_close_matches(
@@ -326,7 +326,7 @@ def comparar(
             raise ValueError(f"precio_local debe ser un número >= 0: {precio_local!r}")
         precio_local = round(float(precio_local), 2)
 
-    comunidad = _COMUNIDAD_DE_PROVINCIA[provincia]
+    comunidad = COMUNIDAD_DE_PROVINCIA[provincia]
     tarifas = _tarifas_por_comunidad()
     tarifa_local = tarifas[_normalizar(comunidad)]
     explicacion: list[str] = []
@@ -380,7 +380,7 @@ def comparar(
     vecinas: list[dict[str, Any]] = []
     excluidas: list[tuple[str, str, str]] = []
     for vecina in _ADYACENTES[provincia]:
-        comunidad_vecina = _COMUNIDAD_DE_PROVINCIA[vecina]
+        comunidad_vecina = COMUNIDAD_DE_PROVINCIA[vecina]
         if comunidad_vecina == comunidad:
             continue  # misma tarifa autonómica: no puede ser más barata
         tarifa_vecina = tarifas.get(_normalizar(comunidad_vecina))
