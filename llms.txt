@@ -1,0 +1,84 @@
+# itv-es
+
+> CLI JSON-first y servidor MCP de solo lectura con datos oficiales de la ITV en España: próxima inspección (RD 920/2017), estaciones por código postal/municipio/coordenadas, tarifas por comunidad y tipo de vehículo, y comparativa con provincias limítrofes. Los datos (`estaciones.json`, `tarifas.json`, `cobertura.json`) van empaquetados: sin cuentas, sin API keys y sin red en tiempo de ejecución.
+
+El paquete **no está publicado en PyPI**: se instala y ejecuta desde Git con
+`uvx --from git+https://github.com/Huntsman1756/itv-es <entrypoint>`.
+
+## Entradas
+
+- `itv`: CLI JSON-first (`src/itv_es/cli.py`).
+- `itv-mcp`: servidor MCP por `stdio` o `streamable-http` (`src/itv_es/mcp_server.py`).
+- `python -m itv_es.cli` / `python -m itv_es.mcp_server`: equivalentes ejecutables.
+
+## Instalación
+
+```bash
+uvx --from git+https://github.com/Huntsman1756/itv-es itv --version
+uvx --from git+https://github.com/Huntsman1756/itv-es itv-mcp
+# o instalar en un entorno:
+uv tool install git+https://github.com/Huntsman1756/itv-es
+```
+
+Requiere Python >= 3.11 y la dependencia `mcp>=2.0` (solo la usa el servidor MCP).
+
+## CLI (`itv`)
+
+Todas las órdenes imprimen JSON por defecto; `--table` cambia la salida a tabla legible.
+
+| Orden | Uso | Resultado |
+| --- | --- | --- |
+| `itv --version` | — | `{"name": "itv-es", "version": "..."}` |
+| `itv cuando` | `--tipo turismo --matriculacion 2020-05-10 [--ultima 2024-05-08]` | `fecha_proxima`, `estado`, `tramo` según RD 920/2017 |
+| `itv estaciones` | `[--cp 28001] [--municipio Madrid] [--provincia Valencia] [--limit 10]` | estaciones, `sugerencias`, `fuente_url` |
+| `itv tarifas` | `<comunidad> [--tipo turismo_diesel] [--datos ruta.json]` | tarifas por tipo, tasa DGT y norma citada |
+| `itv precios` | `--provincia <provincia> [--tipo ...]` | alias de `tarifas` por provincia o comunidad |
+| `itv comparar` | `--provincia <provincia> --tipo <tipo>` | tarifa local, vecinas más baratas, ahorro estimado |
+| `itv estado` | — | cobertura, fechas de captura y fuentes |
+| `itv mcp` | `[--transport stdio\|streamable-http] [--port 8765]` | arranca el servidor MCP |
+| `itv datos` | `validar [--datos dir]` / `regenerar --fuente manifiesto.json` | mantenimiento del dataset |
+
+Tipos de vehículo: para `cuando`, `turismo`, `motocicleta` (`moto`), `ciclomotor`,
+`furgoneta`; para tarifas y `comparar`, `turismo_gasolina`, `turismo_diesel`,
+`turismo_electrico`, `moto`, `ciclomotor`, `furgoneta`.
+
+Ejemplos:
+
+```bash
+itv cuando --matriculacion 2020-05-10
+itv estaciones --municipio Madrid --limit 5
+itv tarifas castilla-la-mancha --tipo turismo_diesel
+itv comparar --provincia Madrid --tipo turismo_diesel
+```
+
+## MCP (`itv-mcp`)
+
+Transporte `stdio` por defecto; `--transport streamable-http --host 127.0.0.1 --port 8765`
+para HTTP. Configuración genérica para clientes MCP:
+
+```json
+{"mcpServers": {"itv-es": {"command": "uvx", "args": ["--from", "git+https://github.com/Huntsman1756/itv-es", "itv-mcp"]}}}
+```
+
+Herramientas (solo lectura, devuelven JSON):
+
+- `itv_cuando_toca(tipo_vehiculo, fecha_matriculacion, fecha_ultima_itv?)`
+- `itv_estaciones_cerca(codigo_postal?, municipio?, provincia?, lat?, lon?, limite?)`
+- `itv_comparar_precios(tipo_vehiculo, provincia?, codigo_postal?, incluir_vecinas?)`
+- `itv_reglas_comunidad(comunidad)`
+- `itv_estado_datos()`
+
+## Datos y límites
+
+- `src/itv_es/data/estaciones.json`: catálogo de estaciones con `fuente_url` y `capturado_en` por registro.
+- `src/itv_es/data/tarifas.json`: tarifas por comunidad, vehículo y tasa DGT, con norma de referencia.
+- `src/itv_es/data/cobertura.json`: provincias cubiertas y huecos.
+- Madrid y Murcia tienen tarifas liberalizadas: la respuesta incluye `aviso` y el precio se consulta en la estación.
+- Cada respuesta cita su fuente (`fuente_url`); verifica el importe en la referencia oficial antes de darlo por definitivo.
+
+## Referencias
+
+- Guías de configuración para Claude Desktop, Claude Code, Cursor, Windsurf, VS Code Copilot y Codex CLI: `docs/agentes.md`.
+- Habilidad para agentes: `SKILL.md`.
+- Manifiesto de servidor MCP: `server.json`.
+- Arquitectura y fuentes: `docs/autopilot/arquitectura.md`, `docs/autopilot/fuentes.md`.
