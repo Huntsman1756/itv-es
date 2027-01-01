@@ -8,11 +8,9 @@ en ``fuente_url``/``referencia`` de cada entrada.
 
 Los precios son importes sin IVA/IGIC (``iva_incluido: false``) y sin la tasa
 fija de la DGT (``tasa_dgt: 4.18``, 2025), que se cobra aparte. No se dejan
-precios ``null``: donde la comunidad no fija tarifa eléctrica distinta se usa
-la de turismo de gasolina; donde la fuente publica una tarifa única de
-ciclomotor/moto se usa para ambos; turismo y furgoneta usan la tarifa de
-vehículo catalizado. Illes Balears usa Mallorca y Extremadura la tarifa de
-concesión publicada en febrero de 2024.
+precios ``null``: cuando la norma no distingue un tipo se usa la tarifa del
+grupo equivalente y se indica en ``nota``. Illes Balears usa Mallorca. En
+Madrid y Murcia el precio es libre y se representa con ``PRECIO_LIBRE``.
 
 ``segunda_inspeccion.plazo_dias`` es el plazo de gratuidad de la 2ª inspección
 (y la ventana de 60 días cuando solo hay tarifa reducida) y ``coste`` solo
@@ -43,6 +41,9 @@ TIPOS_VEHICULO = (
 COSTES_SEGUNDA_INSPECCION = frozenset(
     {"gratuita", "tarifa_reducida", "tarifa_completa"}
 )
+
+# Texto que sustituye a las horquillas en jurisdicciones con precio libre.
+PRECIO_LIBRE = "precio libre: consulta la estación"
 
 # Esquema declarado del dataset: claves reales del contenedor, de cada entrada,
 # de ``precios`` y de ``segunda_inspeccion``. Cualquier fixture de test debe usar
@@ -143,10 +144,13 @@ def _validar_precios(precios: Any, regimen: Any, etiqueta: str) -> list[str]:
             continue
         valor = precios[tipo]
         if regimen == "liberalizada":
+            if valor == PRECIO_LIBRE:
+                continue
             if not isinstance(valor, dict):
                 errores.append(
-                    f"{etiqueta}: precio '{tipo}' en régimen liberalizada debe ser una "
-                    f"horquilla con precio_min y precio_max, no un precio único: {valor!r}"
+                    f"{etiqueta}: precio '{tipo}' en régimen liberalizada debe ser "
+                    f"{PRECIO_LIBRE!r} o una horquilla con precio_min y precio_max, "
+                    f"no un precio único: {valor!r}"
                 )
                 continue
             if set(valor) != set(CAMPOS_PRECIO_HORQUILLA):
@@ -220,9 +224,10 @@ def _validar_entrada(entrada: Any, idx: int) -> list[str]:
         )
     errores.extend(_validar_precios(entrada.get("precios"), regimen, etiqueta))
     if regimen == "liberalizada":
-        if entrada.get("horquilla_orientativa") is not True:
+        if entrada.get("horquilla_orientativa") not in (None, False, True):
             errores.append(
-                f"{etiqueta}: en régimen liberalizada 'horquilla_orientativa' debe ser true"
+                f"{etiqueta}: 'horquilla_orientativa' debe ser booleano: "
+                f"{entrada.get('horquilla_orientativa')!r}"
             )
         aviso = entrada.get("aviso_estacion")
         if not isinstance(aviso, str) or not aviso.strip():

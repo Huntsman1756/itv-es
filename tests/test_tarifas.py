@@ -17,6 +17,7 @@ from itv_es.data.tarifas import (
     COSTES_SEGUNDA_INSPECCION,
     JURISDICCIONES_LIBERALIZADAS,
     JURISDICCIONES_REGULADAS,
+    PRECIO_LIBRE,
     TIPOS_VEHICULO,
     TarifaInvalidaError,
     cargar_tarifas,
@@ -172,6 +173,40 @@ def test_comunidades_tarea_verificadas_con_fuente_concreta(tarifas):
         date.fromisoformat(entrada["capturado_en"])
 
 
+COMUNIDADES_TAREA_2_VERIFICADAS = (
+    "extremadura",
+    "illes-balears",
+    "la-rioja",
+    "melilla",
+    "pais-vasco",
+    "madrid",
+)
+COMUNIDADES_TAREA_2_SIN_FUENTE = ("galicia", "navarra", "murcia")
+
+
+def test_comunidades_tarea_2_verificadas_con_fuente_concreta(tarifas):
+    por_id = {entrada["id"]: entrada for entrada in tarifas}
+    for identificador in COMUNIDADES_TAREA_2_VERIFICADAS:
+        entrada = por_id[identificador]
+        assert entrada["verificado"] is True, identificador
+        url = urlparse(entrada["fuente_url"])
+        assert url.path.strip("/") not in ("", "index.html", "index.htm"), (
+            identificador,
+            entrada["fuente_url"],
+        )
+        assert entrada["referencia"].strip(), identificador
+        date.fromisoformat(entrada["capturado_en"])
+
+
+def test_comunidades_tarea_2_sin_fuente_llevan_nota(tarifas):
+    por_id = {entrada["id"]: entrada for entrada in tarifas}
+    for identificador in COMUNIDADES_TAREA_2_SIN_FUENTE:
+        entrada = por_id[identificador]
+        assert entrada["verificado"] is False, identificador
+        assert entrada["nota"].strip(), identificador
+        date.fromisoformat(entrada["capturado_en"])
+
+
 def test_validador_rechaza_verificado_true_con_portada(tarifas):
     base = next(entrada for entrada in tarifas if entrada["id"] == "cataluna")
     for portada in ("https://dogc.gencat.cat/", "https://bocyl.jcyl.es"):
@@ -206,12 +241,12 @@ def test_19_jurisdicciones_reguladas_y_liberalizadas(tarifas):
         assert por_id[identificador]["regimen"] == "regulada"
 
 
-def test_liberalizadas_usan_horquilla_y_aviso(tarifas):
+def test_liberalizadas_usan_precio_libre_y_aviso(tarifas):
     por_id = {entrada["id"]: entrada for entrada in tarifas}
     for identificador in LIBERALIZADAS:
         entrada = por_id[identificador]
         assert entrada["regimen"] == "liberalizada"
-        assert entrada["horquilla_orientativa"] is True
+        assert entrada.get("horquilla_orientativa") is not True
         assert isinstance(entrada["aviso_estacion"], str)
         assert entrada["aviso_estacion"].strip() != ""
         assert "estaci" in entrada["aviso_estacion"].lower()
@@ -219,16 +254,7 @@ def test_liberalizadas_usan_horquilla_y_aviso(tarifas):
         date.fromisoformat(entrada["vigente_desde"])
         date.fromisoformat(entrada["capturado_en"])
         for tipo in TIPOS_VEHICULO:
-            valor = entrada["precios"][tipo]
-            assert set(valor) == set(CAMPOS_PRECIO_HORQUILLA), (identificador, tipo)
-            assert isinstance(valor["precio_min"], (int, float))
-            assert isinstance(valor["precio_max"], (int, float))
-            assert 0 < valor["precio_min"] <= valor["precio_max"]
-    for entrada in tarifas:
-        if entrada["regimen"] != "liberalizada":
-            continue
-        for tipo in TIPOS_VEHICULO:
-            assert isinstance(entrada["precios"][tipo], dict)
+            assert entrada["precios"][tipo] == PRECIO_LIBRE, (identificador, tipo)
     for entrada in tarifas:
         if entrada["regimen"] == "liberalizada":
             continue
@@ -238,6 +264,15 @@ def test_liberalizadas_usan_horquilla_y_aviso(tarifas):
 
 def test_validador_rechaza_regimen_con_precios_incompatibles(tarifas):
     por_id = {entrada["id"]: entrada for entrada in tarifas}
+    liberalizada_ok = {
+        "tarifas": [
+            {
+                **por_id["madrid"],
+                "precios": {tipo: PRECIO_LIBRE for tipo in TIPOS_VEHICULO},
+            }
+        ]
+    }
+    assert validar_tarifas(liberalizada_ok) == []
     liberalizada_con_precio_unico = {
         "tarifas": [
             {
@@ -355,9 +390,9 @@ def test_cli_tarifas_extremo_a_extremo(capsys):
     datos_liberalizada = json.loads(salida_liberalizada)
     assert "Comunidad de Madrid" in salida_liberalizada
     assert datos_liberalizada["regimen"] == "liberalizada"
-    assert "precio_min" in salida_liberalizada
-    assert "precio_max" in salida_liberalizada
-    assert datos_liberalizada["horquilla_orientativa"] is True
+    assert PRECIO_LIBRE in salida_liberalizada
+    assert "precio_min" not in salida_liberalizada
+    assert "precio_max" not in salida_liberalizada
     assert datos_liberalizada["aviso_estacion"] in salida_liberalizada
     assert "estaci" in datos_liberalizada["aviso_estacion"].lower()
     assert datos_liberalizada["fuente_url"] in salida_liberalizada
@@ -373,6 +408,8 @@ def test_cli_tarifas_lee_el_dataset_del_paquete(capsys):
     assert datos["id"] == "murcia"
     assert datos["regimen"] == "liberalizada"
     assert datos["fuente_url"].startswith("https://")
+    assert PRECIO_LIBRE in salida
+    assert "precio_min" not in salida
 
 
 def test_cargar_tarifas_falla_si_el_dataset_es_invalido(tmp_path):

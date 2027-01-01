@@ -266,12 +266,12 @@
       "nombre": "Extremadura",
       "regimen": "regulada",
       "precios": {
-        "turismo_gasolina": 32.08,
-        "turismo_diesel": 32.08,
-        "turismo_electrico": 32.08,
-        "moto": 22.99,
-        "ciclomotor": 22.99,
-        "furgoneta": 32.08
+        "turismo_gasolina": 29.25,
+        "turismo_diesel": 29.25,
+        "turismo_electrico": 29.25,
+        "moto": 21.44,
+        "ciclomotor": 21.44,
+        "furgoneta": 29.25
       },
       "iva_incluido": false,
       "tasa_dgt": 4.18,
@@ -279,11 +279,13 @@
         "plazo_dias": 60,
         "coste": "gratuita"
       },
-      "fuente_url": "https://doe.juntaex.es/",
-      "vigente_desde": "2024-02-01",
-      "vigente_desde_precision": "mes",
-      "capturado_en": "2026-12-31",
-      "referencia": "Publicación G. ITEVEBASA (febrero 2024); DOE Nº 17 (enero 2022)"
+      "fuente_url": "https://doe.juntaex.es/pdfs/doe/2026/1890o/26062437.pdf",
+      "vigente_desde": "2026-08-05",
+      "vigente_desde_precision": "dia",
+      "capturado_en": "2027-01-01",
+      "referencia": "Resolución de 23 de septiembre de 2026, de la Consejera, por la que se publican las tarifas actualizadas de las tasas y precios públicos para 2026 (DOE Nº 189, 2026-09-30)",
+      "verificado": true,
+      "nota": "Turismo eléctrico y furgoneta sin tarifa propia: se aplica la tarifa general de vehículos ligeros; la norma bonifica al 50 % determinados usos profesionales."
     },
     {
       "id": "galicia",
@@ -306,8 +308,10 @@
       "fuente_url": "https://www.xunta.gal/dog/",
       "vigente_desde": "2025-02-01",
       "vigente_desde_precision": "mes",
-      "capturado_en": "2026-12-31",
-      "referencia": "DOG (febrero 2025)"
+      "capturado_en": "2027-01-01",
+      "referencia": "Sin norma oficial localizada; importes procedentes del contraste AECA-ITV (09/04/2025)",
+      "verificado": false,
+      "nota": "No se localizó en el DOG la norma concreta con las tarifas vigentes; los importes no se pudieron verificar."
     },
     {
       "id": "illes-balears",
@@ -327,11 +331,13 @@
         "plazo_dias": 7,
         "coste": "gratuita"
       },
-      "fuente_url": "https://www.caib.es/eboibfront/es/2020/11147/",
+      "fuente_url": "https://www.caib.es/eboibfront/es/2020/11147/633534/aprobacion-definitiva-de-la-modificacion-de-la-ord",
       "vigente_desde": "2020-04-04",
       "vigente_desde_precision": "dia",
-      "capturado_en": "2026-12-31",
-      "referencia": "BOIB Nº 52 (2020-04-04), tarifas de Mallorca; 30% tras 7 días"
+      "capturado_en": "2027-01-01",
+      "referencia": "Aprobación definitiva de la modificación de la ordenanza fiscal de la tasa de ITV del Consell de Mallorca (BOIB Nº 52, 2020-04-04)",
+      "verificado": true,
+      "nota": "Tarifa de Mallorca (Consell de Mallorca); no incluye Menorca, Eivissa ni Formentera."
     },
     {
       "id": "la-rioja",
@@ -340,7 +346,7 @@
       "precios": {
         "turismo_gasolina": 31.09,
         "turismo_diesel": 35.89,
-        "turismo_electrico": 31.09,
+        "turismo_electrico": 27.77,
         "moto": 18.28,
         "ciclomotor": 18.28,
         "furgoneta": 35.67
@@ -351,67 +357,51 @@
         "plazo_dias": 30,
         "coste": "gratuita"
       },
-      "fuente_url": "https://www.larioja.org/bor/es",
-      "vigente_desde": "2025-04-09",
+      "fuente_url": "https://ias1.larioja.org/boletin/Bor_Boletin_visor_Servlet?referencia=34191357-1-PDF-568819-X",
+      "vigente_desde": "2025-04-10",
       "vigente_desde_precision": "dia",
-      "capturado_en": "2026-12-31",
-      "referencia": "BOR Nº 69 (abril 2025), 70% tras 30 días"
+      "capturado_en": "2027-01-01",
+      "referencia": "Orden EIE/25/2025, de 7 de abril (BOR Nº 69, 2025-04-09)",
+      "verificado": true,
+      "nota": "Turismo eléctrico sin suplemento de emisiones; furgoneta = transporte ≤3.500 kg con suplemento de gasolina (el diésel suma 13,50 €)."
     },
     {
       "id": "madrid",
       "nombre": "Comunidad de Madrid",
       "regimen": "liberalizada",
       "precios": {
-        "turismo_gasolina": {
-          "precio_min": 30.0,
-          "precio_max": 55.0
-        },
-        "turismo_diesel": {
-          "precio_min": 35.0,
-          "precio_max": 65.0
-        },
-        "turismo_electrico": {
-          "precio_min": 25.0,
-          "precio_max": 45.0
-        },
-        "moto": {
-          "precio_min": 18.0,
-          "precio_max": 35.0
-        },
-        "ciclomotor": {
-          "precio_min": 12.0,
-          "precio_max": 22.0
-        },
-        "furgoneta": {
-          "precio_min": 35.0,
-          "precio_max": 65.0
-        }
+        "turismo_gasolina": "precio libre: consulta la estación",
+        "turismo_diesel": "precio libre: consulta la estación",
+        "turismo_electrico": "precio libre: consulta la estación",
+        "moto": "precio libre: consulta la estación",
+        "ciclomotor": "precio libre: consulta la estación",
+        "furgoneta": "precio libre: consulta la estación"
       },
-      "horquilla_orientativa": true,
-      "aviso_estacion": "El precio depende de cada estación de ITV: la Comunidad de Madrid tiene el régimen liberalizado y no fija tarifa autonómica, así que la horquilla es solo orientativa y debes consultar la tarifa publicada por la estación.",
+      "aviso_estacion": "El precio es libre: consulta la estación. La Comunidad de Madrid no fija tarifa autonómica; cada estación publica sus precios.",
       "iva_incluido": false,
       "tasa_dgt": 4.18,
       "segunda_inspeccion": {
         "plazo_dias": 15,
         "coste": "tarifa_reducida"
       },
-      "fuente_url": "https://www.bocm.es/",
-      "vigente_desde": "2025-04-09",
+      "fuente_url": "https://www.bocm.es/2009-12-29231220090014",
+      "vigente_desde": "2010-01-18",
       "vigente_desde_precision": "dia",
-      "capturado_en": "2026-12-31",
-      "referencia": "Régimen liberalizado; horquilla orientativa contrastada con AECA-ITV (09.04.2025) y publicidad de tarifas de estaciones de Madrid"
+      "capturado_en": "2027-01-01",
+      "referencia": "Ley 7/2009, de 15 de diciembre, por la que se liberaliza la actividad de ITV (BOCM 2009-12-29)",
+      "verificado": true
     },
     {
       "id": "melilla",
       "nombre": "Melilla",
       "regimen": "regulada",
       "precios": {
-        "turismo_gasolina": 36.29,
-        "turismo_diesel": 36.29,
-        "turismo_electrico": 36.29,
-        "moto": 14.01,
-        "ciclomotor": 14.01,
-        "furgoneta": 40.34
+        "turismo_gasolina": 30.49,
+        "turismo_diesel": 30.49,
+        "turismo_electrico": 30.49,
+        "moto": 15.15,
+        "ciclomotor": 15.15,
+        "furgoneta": 34.87
       },
       "iva_incluido": false,
       "tasa_dgt": 4.18,
@@ -419,44 +409,27 @@
         "plazo_dias": 60,
         "coste": "gratuita"
       },
-      "fuente_url": "https://www.melilla.es/",
-      "vigente_desde": "2025-02-01",
-      "vigente_desde_precision": "mes",
-      "capturado_en": "2026-12-31",
-      "referencia": "BOME Nº 6250 (febrero 2025)"
+      "fuente_url": "https://bomemelilla.es/bome/descargar/BOME-A-2026-1420.pdf",
+      "vigente_desde": "2027-01-01",
+      "vigente_desde_precision": "dia",
+      "capturado_en": "2027-01-01",
+      "referencia": "Orden nº 3146, de 15 de diciembre de 2026 (BOME Nº 6442, 2026-12-22)",
+      "verificado": true,
+      "nota": "Turismo eléctrico sin tarifa propia: se aplica la de turismos; furgoneta = transporte de mercancías ≤3.500 kg."
     },
     {
       "id": "murcia",
       "nombre": "Región de Murcia",
       "regimen": "liberalizada",
       "precios": {
-        "turismo_gasolina": {
-          "precio_min": 25.0,
-          "precio_max": 48.0
-        },
-        "turismo_diesel": {
-          "precio_min": 30.0,
-          "precio_max": 55.0
-        },
-        "turismo_electrico": {
-          "precio_min": 22.0,
-          "precio_max": 40.0
-        },
-        "moto": {
-          "precio_min": 15.0,
-          "precio_max": 30.0
-        },
-        "ciclomotor": {
-          "precio_min": 10.0,
-          "precio_max": 20.0
-        },
-        "furgoneta": {
-          "precio_min": 30.0,
-          "precio_max": 55.0
-        }
+        "turismo_gasolina": "precio libre: consulta la estación",
+        "turismo_diesel": "precio libre: consulta la estación",
+        "turismo_electrico": "precio libre: consulta la estación",
+        "moto": "precio libre: consulta la estación",
+        "ciclomotor": "precio libre: consulta la estación",
+        "furgoneta": "precio libre: consulta la estación"
       },
-      "horquilla_orientativa": true,
-      "aviso_estacion": "El precio depende de cada estación de ITV: la Región de Murcia tiene el régimen liberalizado y no fija tarifa autonómica, así que la horquilla es solo orientativa y debes consultar la tarifa publicada por la estación.",
+      "aviso_estacion": "El precio es libre: consulta la estación. La Región de Murcia no fija tarifa autonómica; cada estación publica sus precios.",
       "iva_incluido": false,
       "tasa_dgt": 4.18,
       "segunda_inspeccion": {
@@ -466,8 +439,10 @@
       "fuente_url": "https://www.borm.es/",
       "vigente_desde": "2025-04-09",
       "vigente_desde_precision": "dia",
-      "capturado_en": "2026-12-31",
-      "referencia": "Régimen liberalizado; horquilla orientativa contrastada con AECA-ITV (09.04.2025) y publicidad de tarifas de estaciones de Murcia"
+      "capturado_en": "2027-01-01",
+      "referencia": "Régimen liberalizado; sin norma o página oficial localizada (BORM/CARM inaccesibles en la captura)",
+      "verificado": false,
+      "nota": "No se pudo abrir la sede oficial del BORM/CARM para verificar el régimen y la fuente concreta; el precio es libre y lo fija cada estación."
     },
     {
       "id": "navarra",
@@ -490,20 +465,22 @@
       "fuente_url": "https://bon.navarra.es/",
       "vigente_desde": "2022-10-01",
       "vigente_desde_precision": "mes",
-      "capturado_en": "2026-12-31",
-      "referencia": "BON Nº 7 (enero 2021), actualizaciones octubre 2021 y octubre 2022 (IPC)"
+      "capturado_en": "2027-01-01",
+      "referencia": "Sin norma oficial localizada; importes procedentes del contraste AECA-ITV (09/04/2025)",
+      "verificado": false,
+      "nota": "No se pudo abrir el BON (bon.navarra.es) para verificar las tarifas vigentes; los importes no se pudieron confirmar."
     },
     {
       "id": "pais-vasco",
       "nombre": "País Vasco",
       "regimen": "regulada",
       "precios": {
-        "turismo_gasolina": 44.32,
-        "turismo_diesel": 46.29,
-        "turismo_electrico": 42.55,
-        "moto": 24.24,
-        "ciclomotor": 24.24,
-        "furgoneta": 44.32
+        "turismo_gasolina": 47.93,
+        "turismo_diesel": 50.06,
+        "turismo_electrico": 46.02,
+        "moto": 26.21,
+        "ciclomotor": 26.21,
+        "furgoneta": 47.93
       },
       "iva_incluido": false,
       "tasa_dgt": 4.18,
@@ -511,11 +488,13 @@
         "plazo_dias": 30,
         "coste": "gratuita"
       },
-      "fuente_url": "https://www.euskadi.eus/bopv2/",
-      "vigente_desde": "2024-12-01",
-      "vigente_desde_precision": "mes",
-      "capturado_en": "2026-12-31",
-      "referencia": "BOPV Nº 243 (diciembre 2024), 100% tras 30 días"
+      "fuente_url": "https://www.euskadi.eus/y22-bopv/es/bopv2/datos/2026/12/2605218a.pdf",
+      "vigente_desde": "2027-01-01",
+      "vigente_desde_precision": "dia",
+      "capturado_en": "2027-01-01",
+      "referencia": "Resolución de 27 de noviembre de 2026 (BOPV Nº 234, 2026-12-07), tarifas para 2027",
+      "verificado": true,
+      "nota": "Furgoneta (N1) con la tarifa de gasolina/híbridos; la diésel es 50,06 €."
     }
   ]
 }
