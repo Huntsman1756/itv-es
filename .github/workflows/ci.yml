@@ -44,6 +44,7 @@ jobs:
         run: python -m itv_es.data.integridad
 
       - name: Validar el manifiesto server.json
+        if: matrix.python-version == '3.11'
         run: python -m itv_es.data.integridad --manifiesto
 
       - name: Pytest
