@@ -32,44 +32,26 @@
       "nombre": "Comunidad de Madrid",
       "regimen": "liberalizada",
       "precios": {
-        "turismo_gasolina": {
-          "precio_min": 30.0,
-          "precio_max": 55.0
-        },
-        "turismo_diesel": {
-          "precio_min": 35.0,
-          "precio_max": 65.0
-        },
-        "turismo_electrico": {
-          "precio_min": 25.0,
-          "precio_max": 45.0
-        },
-        "moto": {
-          "precio_min": 18.0,
-          "precio_max": 35.0
-        },
-        "ciclomotor": {
-          "precio_min": 12.0,
-          "precio_max": 22.0
-        },
-        "furgoneta": {
-          "precio_min": 35.0,
-          "precio_max": 65.0
-        }
+        "turismo_gasolina": "precio libre: consulta la estación",
+        "turismo_diesel": "precio libre: consulta la estación",
+        "turismo_electrico": "precio libre: consulta la estación",
+        "moto": "precio libre: consulta la estación",
+        "ciclomotor": "precio libre: consulta la estación",
+        "furgoneta": "precio libre: consulta la estación"
       },
-      "horquilla_orientativa": true,
-      "aviso_estacion": "El precio depende de cada estación de ITV: la Comunidad de Madrid tiene el régimen liberalizado y no fija tarifa autonómica, así que la horquilla es solo orientativa y debes consultar la tarifa publicada por la estación.",
+      "aviso_estacion": "El precio es libre: consulta la estación. La Comunidad de Madrid no fija tarifa autonómica; cada estación publica sus precios.",
       "iva_incluido": false,
       "tasa_dgt": 4.18,
       "segunda_inspeccion": {
         "plazo_dias": 15,
         "coste": "tarifa_reducida"
       },
-      "fuente_url": "https://www.bocm.es/",
-      "vigente_desde": "2025-04-09",
+      "fuente_url": "https://www.bocm.es/2009-12-29231220090014",
+      "vigente_desde": "2010-01-18",
       "vigente_desde_precision": "dia",
-      "capturado_en": "2026-12-31",
-      "referencia": "Régimen liberalizado; horquilla orientativa contrastada con AECA-ITV (09.04.2025) y publicidad de tarifas de estaciones de Madrid"
+      "capturado_en": "2027-01-01",
+      "referencia": "Ley 7/2009, de 15 de diciembre, por la que se liberaliza la actividad de ITV (BOCM 2009-12-29)",
+      "verificado": true
     }
   ]
 }
