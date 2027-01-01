@@ -1,5 +1,22 @@
 """Página HTML del visor web local de itv-es (CSS y JS inline, sin recursos externos)."""
 
+import html
+
+from itv_es.core.segunda_inspeccion import REGLAS
+from itv_es.data.tarifas import cargar_tarifas
+
+
+def _filas_segunda_inspeccion() -> str:
+    """Filas de la tabla de plazos de segunda inspección por comunidad."""
+    nombres = {t["id"]: t["nombre"] for t in cargar_tarifas()["tarifas"]}
+    ordenadas = sorted(REGLAS.values(), key=lambda r: nombres.get(r.comunidad, r.comunidad))
+    return "\n".join(
+        f"<tr><td>{html.escape(nombres.get(r.comunidad, r.comunidad))}</td>"
+        f"<td>{r.plazo_grave_dias}</td><td>{r.plazo_muy_grave_dias}</td></tr>"
+        for r in ordenadas
+    )
+
+
 PAGINA_HTML = """<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -128,6 +145,18 @@ a { color: var(--accent); }
     </form>
     <div class="resultado" id="resultado-comparar" role="status" aria-live="polite"></div>
   </section>
+
+  <section id="bloque-segunda-inspeccion">
+    <h2>Reglas de segunda inspección por comunidad</h2>
+    <table>
+      <thead>
+        <tr><th>Comunidad</th><th>Defectos graves (días)</th><th>Defectos muy graves (días)</th></tr>
+      </thead>
+      <tbody>
+{{FILAS_SEGUNDA_INSPECCION}}
+      </tbody>
+    </table>
+  </section>
 </main>
 <script>
 (function () {
@@ -251,4 +280,4 @@ a { color: var(--accent); }
 </script>
 </body>
 </html>
-"""
+""".replace("{{FILAS_SEGUNDA_INSPECCION}}", _filas_segunda_inspeccion())

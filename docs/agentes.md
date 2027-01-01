@@ -29,7 +29,8 @@ Edita `claude_desktop_config.json` (`~/Library/Application Support/Claude/` en m
 ```
 
 Reinicia Claude Desktop; aparecerán las herramientas `itv_cuando_toca`,
-`itv_estaciones_cerca`, `itv_comparar_precios`, `itv_reglas_comunidad` e `itv_estado_datos`.
+`itv_segunda_inspeccion`, `itv_estaciones_cerca`, `itv_comparar_precios`,
+`itv_reglas_comunidad` e `itv_estado_datos`.
 
 ## Claude Code
 
