@@ -144,6 +144,55 @@ def test_dataset_es_valido():
     assert validar_tarifas(cargar_tarifas()) == []
 
 
+COMUNIDADES_TAREA = (
+    "andalucia",
+    "aragon",
+    "asturias",
+    "canarias",
+    "cantabria",
+    "castilla-la-mancha",
+    "castilla-y-leon",
+    "cataluna",
+    "ceuta",
+    "comunitat-valenciana",
+)
+
+
+def test_comunidades_tarea_verificadas_con_fuente_concreta(tarifas):
+    por_id = {entrada["id"]: entrada for entrada in tarifas}
+    for identificador in COMUNIDADES_TAREA:
+        entrada = por_id[identificador]
+        assert entrada["verificado"] is True, identificador
+        url = urlparse(entrada["fuente_url"])
+        assert url.path.strip("/") not in ("", "index.html", "index.htm"), (
+            identificador,
+            entrada["fuente_url"],
+        )
+        assert entrada["referencia"].strip(), identificador
+        date.fromisoformat(entrada["capturado_en"])
+
+
+def test_validador_rechaza_verificado_true_con_portada(tarifas):
+    base = next(entrada for entrada in tarifas if entrada["id"] == "cataluna")
+    for portada in ("https://dogc.gencat.cat/", "https://bocyl.jcyl.es"):
+        datos = {"tarifas": [{**base, "fuente_url": portada, "verificado": True}]}
+        errores = validar_tarifas(datos)
+        assert any(
+            "verificado" in error and "fuente_url" in error for error in errores
+        ), (portada, errores)
+
+    sin_nota = {"tarifas": [{**base, "verificado": False}]}
+    errores = validar_tarifas(sin_nota)
+    assert any("verificado" in error and "nota" in error for error in errores), errores
+
+    con_nota = {
+        "tarifas": [
+            {**base, "verificado": False, "nota": "La fuente oficial no se pudo abrir."}
+        ]
+    }
+    assert validar_tarifas(con_nota) == []
+
+
 def test_19_jurisdicciones_reguladas_y_liberalizadas(tarifas):
     assert len(ESPERADAS) == 19
     assert set(JURISDICCIONES_REGULADAS) == ESPERADAS_REGULADAS
@@ -298,6 +347,8 @@ def test_cli_tarifas_extremo_a_extremo(capsys):
     assert datos_regulada["segunda_inspeccion"]["plazo_dias"] > 0
     assert datos_regulada["fuente_url"] in salida_regulada
     assert datos_regulada["fuente_url"].startswith("https://")
+    assert datos_regulada["verificado"] is True
+    assert datos_regulada["capturado_en"]
 
     assert main(["tarifas", "madrid", "--datos", str(FIXTURE_CLI)]) == 0
     salida_liberalizada = capsys.readouterr().out

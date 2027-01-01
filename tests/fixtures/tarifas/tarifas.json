@@ -20,11 +20,12 @@
         "plazo_dias": 15,
         "coste": "gratuita"
       },
-      "fuente_url": "https://dogc.gencat.cat/",
-      "vigente_desde": "2010-06-01",
-      "vigente_desde_precision": "mes",
-      "capturado_en": "2026-12-31",
-      "referencia": "DOGC Nº 5660 (junio 2010), 60% tras 15 días"
+      "fuente_url": "https://portaldogc.gencat.cat/utilsEADOP/AppJava/PdfProviderServlet?versionId=1106502&type=01",
+      "vigente_desde": "2010-07-01",
+      "vigente_desde_precision": "dia",
+      "capturado_en": "2027-01-01",
+      "referencia": "Ordre IUE/361/2010, de 17 de junio (DOGC Nº 5660, 2010-06-30), 60% tras 15 días",
+      "verificado": true
     },
     {
       "id": "madrid",
