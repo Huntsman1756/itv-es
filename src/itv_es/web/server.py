@@ -21,6 +21,7 @@ from itv_es.core.caducidad import proxima_itv
 from itv_es.core.comparador import comparar
 from itv_es.core.estado import comunidad_no_incluida, resumen
 from itv_es.data.estaciones import DIRECTORIO_DATOS, informe_cobertura_provincias
+from itv_es.data.frescura import UMBRAL_DIAS_POR_DEFECTO, cargar_frescura
 from itv_es.web.page import PAGINA_HTML
 
 FUENTE_URL_CADUCIDAD = "https://www.boe.es/buscar/act.php?id=BOE-A-2017-12841"
@@ -127,11 +128,24 @@ def _informe_cobertura(query: dict[str, list[str]]) -> dict[str, Any]:
     return informe_cobertura_provincias(estaciones, cobertura)
 
 
+def _informe_frescura(query: dict[str, list[str]]) -> dict[str, Any]:
+    """Informe de frescura por fuente a partir del tarifas.json publicado."""
+    umbral = _param(query, "umbral_dias")
+    try:
+        umbral_dias = int(umbral) if umbral is not None else UMBRAL_DIAS_POR_DEFECTO
+    except ValueError as exc:
+        raise ParametroInvalidoError("'umbral_dias' debe ser un entero >= 0") from exc
+    if umbral_dias < 0:
+        raise ParametroInvalidoError("'umbral_dias' debe ser un entero >= 0")
+    return cargar_frescura(umbral_dias=umbral_dias)
+
+
 RUTAS = {
     "/api/cuando": _cuando,
     "/api/estaciones": _estaciones,
     "/api/comparar": _comparar,
     "/api/informe-cobertura": _informe_cobertura,
+    "/api/informe-frescura": _informe_frescura,
 }
 
 
