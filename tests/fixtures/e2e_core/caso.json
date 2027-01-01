@@ -1,0 +1,30 @@
+{
+  "vehiculo": {
+    "fecha_primera_matriculacion": "2018-05-10",
+    "tipo_vehiculo": "turismo_gasolina",
+    "fecha_referencia": "2027-01-15",
+    "fecha_ultima_itv": "2025-05-10"
+  },
+  "localizacion": {
+    "lat": 43.5031,
+    "lon": -5.66744,
+    "limite": 3
+  },
+  "comparacion": {
+    "provincia_o_cp": "Cantabria",
+    "tipo_vehiculo": "turismo_gasolina",
+    "precio_local": 55.0
+  },
+  "esperado": {
+    "fecha_proxima": "2027-05-10",
+    "estado_itv": "proxima_cita",
+    "tramo": "bienal_4_10",
+    "estacion_mas_cercana": "es-as-itv-granda-gijon",
+    "provincia_vecina": "Asturias",
+    "precio_local": 55.0,
+    "precio_vecina": 32.27,
+    "ahorro_estimado": 22.73,
+    "procedencia_local": "cantabria",
+    "procedencia_vecina": "asturias"
+  }
+}
