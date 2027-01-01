@@ -6,7 +6,7 @@ from pathlib import Path
 from itv_es.cli import main
 
 MANIFIESTO = Path(__file__).parent / "fixtures" / "fuentes.json"
-REGISTROS_ESPERADOS = 55
+REGISTROS_ESPERADOS = 81
 
 
 def _regenerar(salida, capsys):
@@ -23,20 +23,27 @@ def test_recoleccion_hasta_dataset_publicado(tmp_path, capsys):
     dataset = (primera / "estaciones.json").read_text(encoding="utf-8")
     registros = {registro["id"]: registro for registro in json.loads(dataset)}
     assert len(registros) == REGISTROS_ESPERADOS
-    # Una estación publicada por fuente, con su provincia y su enlace de cita
-    # (ninguna fuente oficial publica todavía una URL de cita directa).
+    # Una estación publicada por fuente, con su provincia.
     assert registros["es-ct-b16"]["provincia"] == "Barcelona"
     assert registros["es-ct-b16"]["lat"] == 41.399458
     assert registros["es-vc-356"]["provincia"] == "Castellón"
     assert registros["es-ex-0602"]["provincia"] == "Badajoz"
     assert registros["es-ex-0602"]["municipio"] == "Badajoz"
-    assert registros["es-pv-itv-zarautz"]["provincia"] == "Guipúzcoa"
+    assert registros["es-ga-itv-ferrol"]["provincia"] == "A Coruña"
+    assert registros["es-ri-2602"]["municipio"] == "Santo Domingo de la Calzada"
     assert registros["es-md-2814"]["provincia"] == "Madrid"
-    assert {registro["url_cita"] for registro in registros.values()} == {None}
+    # Solo la fuente gallega publica una URL de cita directa por estación.
+    for registro in registros.values():
+        if registro["comunidad_autonoma"] == "Galicia":
+            assert registro["url_cita"].startswith("https://")
+        else:
+            assert registro["url_cita"] is None
 
     cobertura = json.loads((primera / "cobertura.json").read_text(encoding="utf-8"))
     por_id = {entrada["id"]: entrada for entrada in cobertura}
     assert por_id["es-an"]["incluida"] is False and por_id["es-an"]["motivo"]
+    assert por_id["es-as"]["incluida"] is False and por_id["es-as"]["motivo"]
+    assert por_id["es-ga"]["incluida"] is True and por_id["es-ga"]["registros"] == 26
     assert por_id["es-ct"]["incluida"] is True and por_id["es-ct"]["registros"] == 8
 
     # Segunda pasada: mismo dataset y misma cobertura, byte a byte.
@@ -54,7 +61,7 @@ def test_recoleccion_hasta_dataset_publicado(tmp_path, capsys):
 def test_datos_validar_sobre_el_dataset_publicado(capsys):
     assert main(["datos", "validar"]) == 0
     resumen = json.loads(capsys.readouterr().out)
-    assert resumen["ok"] is True and resumen["registros"] == 411
+    assert resumen["ok"] is True and resumen["registros"] == 369
     assert "Comunitat Valenciana" in resumen["comunidades_incluidas"]
     assert "Andalucía" in resumen["comunidades_ausentes"]
 

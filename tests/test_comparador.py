@@ -120,7 +120,8 @@ def test_vecina_con_tarifa_sin_verificar_se_excluye_con_palabras():
     assert resultado["ahorro_estimado"] > 0
 
 
-@pytest.mark.parametrize("consulta", ["Sevilla", "41001", "Illes Balears", "Ceuta"])
+@pytest.mark.parametrize("consulta", ["Sevilla", "41001", "Illes Balears", "Ceuta", "Cantabria",
+                                      "Asturias", "Navarra"])
 def test_comunidad_sin_estaciones_responde_sin_listado_oficial(consulta):
     resultado = comparar(consulta, "turismo_gasolina")
 
@@ -130,20 +131,18 @@ def test_comunidad_sin_estaciones_responde_sin_listado_oficial(consulta):
     assert resultado["estacion_cercana"] is None
 
 
-def test_comunidad_con_coordenadas_da_estacion_vecina_con_distancia():
-    resultado = comparar("Cantabria", "turismo_gasolina")
+def test_comunidad_con_coordenadas_da_estacion_vecina_mas_barata():
+    resultado = comparar("La Rioja", "turismo_gasolina")
 
     barata = resultado["vecina_mas_barata"]
-    assert barata["comunidad"] == "Asturias"
+    assert barata["comunidad"] == "Aragón"
     estacion = resultado["estacion_cercana"]
-    assert estacion["provincia"] == "Asturias"
-    assert estacion["distancia_km"] is not None
-    assert estacion["distancia_km"] >= 0
-    assert resultado["ahorro_estimado"] == round(
-        TARIFAS["cantabria"]["precios"]["turismo_gasolina"]
-        - TARIFAS["asturias"]["precios"]["turismo_gasolina"],
-        2,
-    )
+    assert estacion["provincia"] == "Zaragoza"
+    # La fuente oficial de Aragón no publica coordenadas: la estación llega sin distancia.
+    assert estacion["distancia_km"] is None
+    # La Rioja es más barata que su vecina más barata (Zaragoza): no hay ahorro.
+    assert resultado["ahorro_estimado"] == 0.0
+    assert "Ninguna provincia limítrofe es más barata" in resultado["explicacion"]
 
 
 def test_comunidad_ya_mas_barata_no_tiene_ahorro():

@@ -1,8 +1,8 @@
 [
 {"id":"es-an","comunidad":"Andalucía","incluida":false,"registros":0,"licencia":null,"motivo":"Sin listado oficial de estaciones ITV reutilizable en el portal de datos abiertos"},
 {"id":"es-ar","comunidad":"Aragón","incluida":true,"registros":35,"licencia":"CC BY 4.0","motivo":null},
-{"id":"es-as","comunidad":"Asturias","incluida":true,"registros":10,"licencia":"Página oficial de ITVASA; sin condiciones de reutilización declaradas","motivo":null,"fuente":"ITVASA (empresa pública del Principado de Asturias): estaciones de ITV","fuente_url":"https://itvasa.es/pl_estaciones.html"},
-{"id":"es-cb","comunidad":"Cantabria","incluida":true,"registros":9,"licencia":"Página oficial del Gobierno de Cantabria; sin listado de estaciones publicado ni condiciones de reutilización declaradas","motivo":null,"fuente":"Gobierno de Cantabria, D.G. de Industria: contacto ITV","fuente_url":"https://dgicc.cantabria.es/web/direccion-general-industria/contacto-itv"},
+{"id":"es-as","comunidad":"Asturias","incluida":false,"registros":0,"licencia":null,"motivo":"Sin listado oficial reutilizable: la página autonómica de ITV no declara condiciones de reutilización"},
+{"id":"es-cb","comunidad":"Cantabria","incluida":false,"registros":0,"licencia":null,"motivo":"Portal oficial con licencia CC BY 3.0 ES, pero sin listado de estaciones publicado"},
 {"id":"es-ce","comunidad":"Ceuta","incluida":false,"registros":0,"licencia":null,"motivo":"Sin listado oficial de estaciones ITV reutilizable localizado"},
 {"id":"es-cl","comunidad":"Castilla y León","incluida":true,"registros":41,"licencia":"CC BY 4.0","motivo":null},
 {"id":"es-cm","comunidad":"Castilla-La Mancha","incluida":true,"registros":60,"licencia":"CC BY-SA 3.0 ES","motivo":null},
@@ -14,8 +14,8 @@
 {"id":"es-mc","comunidad":"Región de Murcia","incluida":false,"registros":0,"licencia":null,"motivo":"Sin listado oficial de estaciones ITV reutilizable en el portal de datos abiertos"},
 {"id":"es-md","comunidad":"Comunidad de Madrid","incluida":true,"registros":84,"licencia":"Aviso legal de la Comunidad de Madrid","motivo":null},
 {"id":"es-ml","comunidad":"Melilla","incluida":false,"registros":0,"licencia":null,"motivo":"Sin listado oficial de estaciones ITV reutilizable localizado"},
-{"id":"es-nc","comunidad":"Navarra","incluida":true,"registros":10,"licencia":"Página oficial del Gobierno de Navarra; sin condiciones de reutilización declaradas","motivo":null,"fuente":"Gobierno de Navarra: Inspección técnica de vehículos (ITV)","fuente_url":"https://www.navarra.es/es/tramites/on/-/line/Tramites-vehiculos-ITV"},
-{"id":"es-pv","comunidad":"País Vasco","incluida":true,"registros":12,"licencia":"Página oficial del Gobierno Vasco; sin condiciones de reutilización declaradas","motivo":null,"fuente":"Gobierno Vasco: Inspección técnica de vehículos, listado de estaciones","fuente_url":"https://www.euskadi.eus/gobierno-vasco/-/inspeccion-tecnica-de-vehiculos/"},
-{"id":"es-ri","comunidad":"La Rioja","incluida":true,"registros":9,"licencia":"CC BY 4.0","motivo":null,"fuente":"Gobierno de La Rioja, Dato Abierto: Estaciones ITV autorizadas","fuente_url":"https://datos.gob.es/es/catalogo/a17002943-estaciones-itv-autorizadas"},
+{"id":"es-nc","comunidad":"Navarra","incluida":false,"registros":0,"licencia":null,"motivo":"Sin listado oficial reutilizable: la página autonómica de ITV no declara condiciones de reutilización"},
+{"id":"es-pv","comunidad":"País Vasco","incluida":false,"registros":0,"licencia":null,"motivo":"Sin listado oficial reutilizable: la página autonómica de ITV no declara condiciones de reutilización"},
+{"id":"es-ri","comunidad":"La Rioja","incluida":true,"registros":8,"licencia":"CC BY 4.0","motivo":null,"fuente":"Gobierno de La Rioja, Dato Abierto: Estaciones ITV autorizadas","fuente_url":"https://datos.gob.es/es/catalogo/a17002943-estaciones-itv-autorizadas"},
 {"id":"es-vc","comunidad":"Comunitat Valenciana","incluida":true,"registros":43,"licencia":"CC BY","motivo":null}
 ]

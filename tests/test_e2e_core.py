@@ -60,9 +60,9 @@ def test_flujo_core_completo_con_fixture_propio():
     assert resultado["explicacion"]
 
     # Resultado compuesto: la estación más cercana localizada por coordenadas
-    # está en la provincia vecina más barata de la comparación, y la ITV
-    # calculada es posterior a la fecha de referencia de la consulta.
-    assert mas_cercana["provincia"] == barata["provincia"]
+    # está en la provincia consultada (la vecina más barata no publica
+    # coordenadas) y la ITV calculada es posterior a la fecha de referencia.
+    assert mas_cercana["provincia"] == resultado["provincia"]
     assert itv.fecha_proxima > date.fromisoformat(vehiculo["fecha_referencia"])
     compuesto = {
         "fecha_proxima": itv.fecha_proxima.isoformat(),

@@ -62,9 +62,10 @@ Resultado: solo Galicia y La Rioja publican un conjunto de datos oficial
 reutilizable de estaciones ITV. Asturias, Cantabria, Navarra y País Vasco no
 publican listado reutilizable: su única fuente oficial es una página
 informativa sin condiciones de reutilización declaradas, así que no se puede
-republicar. Mientras `estaciones.json` conserve sus registros (se retiran en la
-parte 2 de #63), `cobertura.json` las mantiene con `incluida: true` y con la
-fuente oficial localizada en `fuente`/`fuente_url`.
+republicar. Con la parte 2 de #63, `estaciones.json` rehace Galicia (26
+registros, CSV de Abert@s) y La Rioja (8 registros, WFS/IDErioja) desde esas
+fuentes oficiales y retira por completo Asturias, Cantabria, Navarra y País
+Vasco, que quedan en `cobertura.json` con `incluida: false` y su motivo.
 
 Notas de extracción:
 - No todas las comunidades publican un directorio completo de estaciones ITV en

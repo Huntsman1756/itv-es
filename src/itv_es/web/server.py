@@ -16,7 +16,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 from itv_es import __version__
-from itv_es.core.busqueda import buscar, sugerencias
+from itv_es.core.busqueda import buscar, fuente_comun, sugerencias
 from itv_es.core.caducidad import proxima_itv
 from itv_es.core.comparador import comparar
 from itv_es.core.estado import resumen
@@ -24,7 +24,6 @@ from itv_es.data.estaciones import DIRECTORIO_DATOS, informe_cobertura_provincia
 from itv_es.web.page import PAGINA_HTML
 
 FUENTE_URL_CADUCIDAD = "https://www.boe.es/buscar/act.php?id=BOE-A-2017-12841"
-FUENTE_URL_ESTACIONES = "https://www.aeca-itv.com/la-itv/donde-pasar-la-itv/"
 
 
 class ParametroInvalidoError(ValueError):
@@ -95,7 +94,7 @@ def _estaciones(query: dict[str, list[str]]) -> dict[str, Any]:
         "total": len(resultado),
         "estaciones": resultado,
         "sugerencias": [] if resultado else sugerencias(consulta),
-        "fuente_url": FUENTE_URL_ESTACIONES,
+        "fuente_url": fuente_comun(resultado),
     }
 
 

@@ -6,12 +6,12 @@
     "fecha_ultima_itv": "2025-05-10"
   },
   "localizacion": {
-    "lat": 43.5031,
-    "lon": -5.66744,
+    "lat": 42.4437,
+    "lon": -2.9663,
     "limite": 3
   },
   "comparacion": {
-    "provincia_o_cp": "Cantabria",
+    "provincia_o_cp": "La Rioja",
     "tipo_vehiculo": "turismo_gasolina",
     "precio_local": 55.0
   },
@@ -19,12 +19,12 @@
     "fecha_proxima": "2027-05-10",
     "estado_itv": "proxima_cita",
     "tramo": "bienal_4_10",
-    "estacion_mas_cercana": "es-as-itv-granda-gijon",
-    "provincia_vecina": "Asturias",
+    "estacion_mas_cercana": "es-ri-2602",
+    "provincia_vecina": "Zaragoza",
     "precio_local": 55.0,
-    "precio_vecina": 32.27,
-    "ahorro_estimado": 22.73,
-    "procedencia_local": "cantabria",
-    "procedencia_vecina": "asturias"
+    "precio_vecina": 36.38,
+    "ahorro_estimado": 18.62,
+    "procedencia_local": "la-rioja",
+    "procedencia_vecina": "aragon"
   }
 }
