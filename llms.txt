@@ -30,6 +30,7 @@ Todas las órdenes imprimen JSON por defecto; `--table` cambia la salida a tabla
 | --- | --- | --- |
 | `itv --version` | — | `{"name": "itv-es", "version": "..."}` |
 | `itv cuando` | `--tipo turismo --matriculacion 2020-05-10 [--ultima 2024-05-08]` | `fecha_proxima`, `estado`, `tramo` según RD 920/2017 |
+| `itv segunda-inspeccion` | `--comunidad cataluna --resultado grave --fecha 2027-03-10` | `plazo_dias` y `fecha_limite` de la segunda inspección |
 | `itv estaciones` | `[--cp 28001] [--municipio Madrid] [--provincia Valencia] [--limit 10]` | estaciones, `sugerencias`, `fuente_url` |
 | `itv tarifas` | `<comunidad> [--tipo turismo_diesel] [--datos ruta.json]` | tarifas por tipo, tasa DGT y norma citada |
 | `itv precios` | `--provincia <provincia> [--tipo ...]` | alias de `tarifas` por provincia o comunidad |
@@ -63,6 +64,7 @@ para HTTP. Configuración genérica para clientes MCP:
 Herramientas (solo lectura, devuelven JSON):
 
 - `itv_cuando_toca(tipo_vehiculo, fecha_matriculacion, fecha_ultima_itv?)`
+- `itv_segunda_inspeccion(comunidad, resultado, fecha_primera_inspeccion)`
 - `itv_estaciones_cerca(codigo_postal?, municipio?, provincia?, lat?, lon?, limite?)`
 - `itv_comparar_precios(tipo_vehiculo, provincia?, codigo_postal?, incluir_vecinas?)`
 - `itv_reglas_comunidad(comunidad)`

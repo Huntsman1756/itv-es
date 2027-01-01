@@ -152,6 +152,11 @@ def _conectar_stdio_mcp():
                     "tipo_vehiculo": "turismo",
                     "fecha_matriculacion": "2020-01-10",
                 },
+                "itv_segunda_inspeccion": {
+                    "comunidad": "Cataluña",
+                    "resultado": "grave",
+                    "fecha_primera_inspeccion": "2027-03-10",
+                },
                 "itv_estaciones_cerca": {"codigo_postal": "45600"},
                 "itv_comparar_precios": {
                     "tipo_vehiculo": "turismo_gasolina",
@@ -168,17 +173,19 @@ def _conectar_stdio_mcp():
     return asyncio.run(asyncio.wait_for(ejecutar(), timeout=60))
 
 
-def test_qa_mcp_list_tools_y_cinco_herramientas():
+def test_qa_mcp_list_tools_y_seis_herramientas():
     nombres, respuestas = _conectar_stdio_mcp()
 
     assert nombres == {
         "itv_cuando_toca",
+        "itv_segunda_inspeccion",
         "itv_estaciones_cerca",
         "itv_comparar_precios",
         "itv_reglas_comunidad",
         "itv_estado_datos",
     }
     assert respuestas["itv_cuando_toca"]["fecha_proxima"] == "2028-01-10"
+    assert respuestas["itv_segunda_inspeccion"]["fecha_limite"] == "2027-03-25"
     assert respuestas["itv_estaciones_cerca"]["estaciones"]
     assert respuestas["itv_comparar_precios"]["precio_local"] == 37.71
     assert respuestas["itv_reglas_comunidad"]["segunda_inspeccion"]["plazo_dias"] == 15
@@ -238,7 +245,50 @@ def test_qa_web_http_y_accesibilidad():
     assert 'role="status"' in html
 
 
-# 10. Trazabilidad: ninguna respuesta de precio o estación sale sin fuente_url.
+# 10. Segunda inspección de extremo a extremo: CLI -> JSON publicado -> HTML.
+def test_qa_e2e_segunda_inspeccion_cli_json_y_pagina(capsys):
+    assert (
+        main(
+            [
+                "segunda-inspeccion",
+                "--comunidad",
+                "Illes Balears",
+                "--resultado",
+                "grave",
+                "--fecha",
+                "2027-03-10",
+            ]
+        )
+        == 0
+    )
+    publicado = json.loads(capsys.readouterr().out)
+    assert publicado["comunidad"] == "illes-balears"
+    assert publicado["resultado"] == "grave"
+    assert publicado["plazo_dias"] == 7
+    assert publicado["fecha_limite"] == "2027-03-17"
+    assert _es_url(publicado["fuente_url"])
+
+    httpd = ServidorWeb("127.0.0.1", 0)
+    hilo = threading.Thread(target=httpd.serve_forever, daemon=True)
+    hilo.start()
+    puerto = httpd.server_address[1]
+    try:
+        conexion = http.client.HTTPConnection("127.0.0.1", puerto, timeout=5)
+        conexion.request("GET", "/")
+        respuesta = conexion.getresponse()
+        html = respuesta.read().decode("utf-8")
+        conexion.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        hilo.join(timeout=5)
+
+    assert "Reglas de segunda inspección por comunidad" in html
+    assert "<td>Illes Balears</td><td>7</td><td>7</td>" in html
+    assert f"<td>{publicado['plazo_dias']}</td>" in html
+
+
+# 11. Trazabilidad: ninguna respuesta de precio o estación sale sin fuente_url.
 def test_qa_trazabilidad_fuente_url():
     estaciones = json.loads((DATOS / "estaciones.json").read_text(encoding="utf-8"))
     assert estaciones

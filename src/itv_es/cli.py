@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from itv_es import __version__
+from itv_es.core.segunda_inspeccion import RESULTADOS
 from itv_es.data.estaciones import (
     DIRECTORIO_DATOS,
     EstacionInvalidaError,
@@ -156,6 +157,20 @@ def _cmd_cuando(args: argparse.Namespace) -> int:
         return _error(
             f"{exc}. Probá con: itv cuando --tipo turismo --matriculacion 2020-05-10 "
             "[--ultima 2024-05-08] (fechas en formato AAAA-MM-DD)."
+        )
+    _imprimir(datos, args)
+    return 0
+
+
+def _cmd_segunda_inspeccion(args: argparse.Namespace) -> int:
+    try:
+        datos = _servidor_mcp().itv_segunda_inspeccion(
+            args.comunidad, args.resultado, args.fecha
+        )
+    except ValueError as exc:
+        return _error(
+            f"{exc}. Probá con: itv segunda-inspeccion --comunidad cataluna "
+            "--resultado grave --fecha 2027-03-10."
         )
     _imprimir(datos, args)
     return 0
@@ -378,6 +393,28 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Fecha de la última ITV en formato AAAA-MM-DD (p. ej. 2024-05-08).",
     )
+    segunda = subcomandos.add_parser(
+        "segunda-inspeccion",
+        parents=[tabla],
+        help="Calcula el plazo de segunda inspección tras un resultado desfavorable.",
+    )
+    segunda.add_argument(
+        "--comunidad",
+        required=True,
+        help="Comunidad del vehículo (id o nombre, p. ej. cataluna o Cataluña).",
+    )
+    segunda.add_argument(
+        "--resultado",
+        required=True,
+        choices=RESULTADOS,
+        help="Resultado de la inspección: grave, muy_grave o no_subsanable.",
+    )
+    segunda.add_argument(
+        "--fecha",
+        type=_fecha,
+        required=True,
+        help="Fecha de la primera inspección en formato AAAA-MM-DD (p. ej. 2027-03-10).",
+    )
     estaciones = subcomandos.add_parser(
         "estaciones",
         parents=[tabla],
@@ -467,6 +504,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_tarifas(args)
     if args.comando == "cuando":
         return _cmd_cuando(args)
+    if args.comando == "segunda-inspeccion":
+        return _cmd_segunda_inspeccion(args)
     if args.comando == "estaciones":
         return _cmd_estaciones(args)
     if args.comando == "comparar":

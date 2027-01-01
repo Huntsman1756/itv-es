@@ -24,6 +24,7 @@ from itv_es.mcp_server import (
     itv_estaciones_cerca,
     itv_estado_datos,
     itv_reglas_comunidad,
+    itv_segunda_inspeccion,
     main,
     server,
 )
@@ -36,6 +37,7 @@ CASO_E2E = json.loads(
 ENTORNO_SUBPROCESO = {**os.environ, "PYTHONPATH": str(RAIZ / "src")}
 PARAMETROS_ESPERADOS = {
     "itv_cuando_toca": {"tipo_vehiculo", "fecha_matriculacion", "fecha_ultima_itv"},
+    "itv_segunda_inspeccion": {"comunidad", "resultado", "fecha_primera_inspeccion"},
     "itv_estaciones_cerca": {
         "codigo_postal",
         "municipio",
@@ -65,7 +67,7 @@ def _descripcion_en_espanol(descripcion):
     )
 
 
-def test_list_tools_expone_las_cinco_herramientas_con_esquema_tipado():
+def test_list_tools_expone_las_seis_herramientas_con_esquema_tipado():
     tools = {tool.name: tool for tool in asyncio.run(server.list_tools())}
 
     assert set(tools) == set(PARAMETROS_ESPERADOS)
@@ -99,6 +101,47 @@ def test_cuando_toca_con_ultima_itv_vencida():
     assert resultado["fecha_proxima"] == "2021-01-01"
     assert resultado["tramo"] == "anual_mas_10"
     assert _es_url(resultado["fuente_url"])
+
+
+def test_segunda_inspeccion_por_comunidad():
+    cataluna = itv_segunda_inspeccion("Cataluña", "grave", "2027-03-10")
+    madrid = itv_segunda_inspeccion("madrid", "muy_grave", "2027-03-10")
+    generico = itv_segunda_inspeccion("Narnia", "grave", "2027-03-10")
+
+    assert cataluna["comunidad"] == "cataluna"
+    assert cataluna["plazo_dias"] == 15
+    assert cataluna["fecha_limite"] == "2027-03-25"
+    assert cataluna["prohibida_circulacion"] is False
+    assert _es_url(cataluna["fuente_url"])
+    assert madrid["plazo_dias"] == 15 and madrid["prohibida_circulacion"] is True
+    assert generico["comunidad"] is None and generico["plazo_dias"] == 60
+    with pytest.raises(ValueError, match="resultado"):
+        itv_segunda_inspeccion("madrid", "leve", "2027-03-10")
+
+
+def test_segunda_inspeccion_mcp_y_cli_devuelven_lo_mismo(capsys):
+    from itv_es.cli import main as cli_main
+
+    assert (
+        cli_main(
+            [
+                "segunda-inspeccion",
+                "--comunidad",
+                "pais-vasco",
+                "--resultado",
+                "grave",
+                "--fecha",
+                "2027-03-10",
+            ]
+        )
+        == 0
+    )
+    datos_cli = json.loads(capsys.readouterr().out)
+    datos_mcp = itv_segunda_inspeccion("pais-vasco", "grave", "2027-03-10")
+
+    assert datos_cli == datos_mcp
+    assert datos_cli["plazo_dias"] == 30
+    assert datos_cli["fecha_limite"] == "2027-04-09"
 
 
 def test_estaciones_cerca_por_codigo_postal_conocido():
@@ -233,7 +276,7 @@ async def _payload(session, nombre, argumentos):
 
 
 async def _verificar_protocolo(session):
-    """list_tools tipado y llamada real a las 5 herramientas por protocolo."""
+    """list_tools tipado y llamada real a las 6 herramientas por protocolo."""
     await session.initialize()
     tools = {tool.name: tool for tool in (await session.list_tools()).tools}
     assert set(tools) == set(PARAMETROS_ESPERADOS)
@@ -256,6 +299,18 @@ async def _verificar_protocolo(session):
     )
     assert cuando_toca["tramo"] == "bienal_4_10"
     assert _es_url(cuando_toca["fuente_url"])
+
+    segunda = await _payload(
+        session,
+        "itv_segunda_inspeccion",
+        {
+            "comunidad": "Cataluña",
+            "resultado": "grave",
+            "fecha_primera_inspeccion": "2027-03-10",
+        },
+    )
+    assert segunda["plazo_dias"] == 15
+    assert segunda["fecha_limite"] == "2027-03-25"
 
     estaciones = await _payload(
         session, "itv_estaciones_cerca", {"codigo_postal": "45600", "limite": 3}

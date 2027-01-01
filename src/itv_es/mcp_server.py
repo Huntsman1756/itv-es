@@ -1,6 +1,7 @@
 """Servidor MCP de solo lectura con los datos oficiales de la ITV en España.
 
 Reutiliza la lógica del dominio: ``core.caducidad`` (próxima ITV),
+``core.segunda_inspeccion`` (plazo de segunda inspección por comunidad),
 ``core.busqueda`` (estaciones por texto y proximidad), ``core.comparador``
 (ahorro frente a provincias limítrofes), ``core.estado`` (fechas, cobertura y
 fuentes) y ``data.tarifas`` (tarifas por comunidad). Arranca en ``stdio`` por
@@ -24,6 +25,7 @@ from itv_es.core.busqueda import buscar, buscar_cercanas, sugerencias
 from itv_es.core.caducidad import proxima_itv
 from itv_es.core.comparador import comparar
 from itv_es.core.estado import RUTA_COBERTURA, resumen
+from itv_es.core.segunda_inspeccion import segunda_inspeccion
 from itv_es.data.tarifas import cargar_tarifas
 
 FUENTE_URL_CADUCIDAD = "https://www.boe.es/buscar/act.php?id=BOE-A-2017-12841"
@@ -76,6 +78,35 @@ def itv_cuando_toca(
         "estado": resultado.estado,
         "tramo": resultado.tramo,
         "meses_cumplidos": resultado.meses_cumplidos,
+        "fuente_url": FUENTE_URL_CADUCIDAD,
+    }
+
+
+def itv_segunda_inspeccion(
+    comunidad: str,
+    resultado: str,
+    fecha_primera_inspeccion: str,
+) -> dict[str, Any]:
+    """Calcula el plazo y la fecha límite de la segunda inspección por comunidad.
+
+    Args:
+        comunidad: comunidad autónoma del vehículo (id o nombre, p. ej. «Cataluña»).
+        resultado: resultado de la inspección: grave, muy_grave o no_subsanable.
+        fecha_primera_inspeccion: fecha de la inspección en formato AAAA-MM-DD.
+    """
+    calculo = segunda_inspeccion(
+        comunidad, resultado, date.fromisoformat(fecha_primera_inspeccion)
+    )
+    return {
+        "comunidad": calculo.comunidad,
+        "resultado": calculo.resultado,
+        "plazo_dias": calculo.plazo_dias,
+        "fecha_primera_inspeccion": fecha_primera_inspeccion,
+        "fecha_limite": (
+            calculo.fecha_limite.isoformat() if calculo.fecha_limite is not None else None
+        ),
+        "origen": calculo.origen,
+        "prohibida_circulacion": calculo.prohibida_circulacion,
         "fuente_url": FUENTE_URL_CADUCIDAD,
     }
 
@@ -195,13 +226,14 @@ server = MCPServer(
     name="itv-es",
     instructions=(
         "Servidor MCP de solo lectura con datos oficiales de la ITV en España: "
-        "próxima inspección, estaciones, comparación de precios, reglas por "
-        "comunidad y estado del dataset."
+        "próxima inspección, segunda inspección, estaciones, comparación de precios, "
+        "reglas por comunidad y estado del dataset."
     ),
     version=__version__,
 )
 for _herramienta in (
     itv_cuando_toca,
+    itv_segunda_inspeccion,
     itv_estaciones_cerca,
     itv_comparar_precios,
     itv_reglas_comunidad,

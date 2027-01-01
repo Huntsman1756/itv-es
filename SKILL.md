@@ -55,6 +55,7 @@ Configuraciones listas para copiar y pegar en [docs/agentes.md](docs/agentes.md)
 Herramientas MCP (solo lectura):
 
 - `itv_cuando_toca(tipo_vehiculo, fecha_matriculacion, fecha_ultima_itv?)`
+- `itv_segunda_inspeccion(comunidad, resultado, fecha_primera_inspeccion)`
 - `itv_estaciones_cerca(codigo_postal?, municipio?, provincia?, lat?, lon?, limite?)`
 - `itv_comparar_precios(tipo_vehiculo, provincia?, codigo_postal?, incluir_vecinas?)`
 - `itv_reglas_comunidad(comunidad)`

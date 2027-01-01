@@ -97,6 +97,7 @@ es-md-2810  ITV 2810  Madrid     Madrid     -              91 734 73 95
 | --- | --- | --- |
 | `itv --version` | — | nombre y versión en JSON |
 | `itv cuando` | `--matriculacion 2020-05-10 [--ultima 2024-05-08] [--tipo turismo]` | próxima inspección según RD 920/2017 |
+| `itv segunda-inspeccion` | `--comunidad cataluna --resultado grave --fecha 2027-03-10` | plazo y fecha límite de la segunda inspección |
 | `itv estaciones` | `[--cp 28001] [--municipio Madrid] [--provincia Valencia] [--limit 10]` | estaciones, `sugerencias` y `fuente_url` |
 | `itv tarifas` | `<comunidad> [--tipo turismo_diesel] [--datos ruta.json]` | precios, tasa DGT y norma citada |
 | `itv precios` | `--provincia <provincia> [--tipo ...]` | alias de `tarifas` por provincia o comunidad |
@@ -113,7 +114,8 @@ Tipos de vehículo: `cuando` acepta `turismo`, `motocicleta` (`moto`), `ciclomot
 ## Servidor MCP: copiar y pegar
 
 El servidor (`itv-mcp`, solo lectura, `stdio` por defecto) expone `itv_cuando_toca`,
-`itv_estaciones_cerca`, `itv_comparar_precios`, `itv_reglas_comunidad` e `itv_estado_datos`.
+`itv_segunda_inspeccion`, `itv_estaciones_cerca`, `itv_comparar_precios`,
+`itv_reglas_comunidad` e `itv_estado_datos`.
 Guías completas y VS Code Copilot en [docs/agentes.md](docs/agentes.md).
 
 **Claude Desktop** (`claude_desktop_config.json` en macOS

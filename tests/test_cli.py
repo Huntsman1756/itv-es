@@ -91,6 +91,78 @@ def test_cuando_fecha_invalida_es_error_con_formato(capsys):
     assert "AAAA-MM-DD" in err
 
 
+def test_segunda_inspeccion_devuelve_el_calculo(capsys):
+    datos = _json(
+        capsys,
+        [
+            "segunda-inspeccion",
+            "--comunidad",
+            "cataluna",
+            "--resultado",
+            "grave",
+            "--fecha",
+            "2027-03-10",
+        ],
+    )
+    assert datos["comunidad"] == "cataluna"
+    assert datos["resultado"] == "grave"
+    assert datos["plazo_dias"] == 15
+    assert datos["fecha_limite"] == "2027-03-25"
+    assert datos["fuente_url"].startswith("https://www.boe.es/")
+
+
+def test_segunda_inspeccion_cli_y_mcp_devuelven_lo_mismo(capsys):
+    argv = [
+        "segunda-inspeccion",
+        "--comunidad",
+        "Illes Balears",
+        "--resultado",
+        "muy_grave",
+        "--fecha",
+        "2027-03-10",
+    ]
+    datos_cli = _json(capsys, argv)
+    datos_mcp = mcp_server.itv_segunda_inspeccion("Illes Balears", "muy_grave", "2027-03-10")
+
+    assert datos_cli == datos_mcp
+    assert datos_cli["comunidad"] == "illes-balears"
+    assert datos_cli["plazo_dias"] == 7
+    assert datos_cli["fecha_limite"] == "2027-03-17"
+    assert datos_cli["prohibida_circulacion"] is True
+
+
+def test_segunda_inspeccion_valida_resultado_y_fecha(capsys):
+    codigo, error = _error(
+        capsys,
+        [
+            "segunda-inspeccion",
+            "--comunidad",
+            "madrid",
+            "--resultado",
+            "leve",
+            "--fecha",
+            "2027-03-10",
+        ],
+    )
+    assert codigo == 2
+    assert "--resultado" in error
+
+    codigo, error = _error(
+        capsys,
+        [
+            "segunda-inspeccion",
+            "--comunidad",
+            "madrid",
+            "--resultado",
+            "grave",
+            "--fecha",
+            "10-03-2027",
+        ],
+    )
+    assert codigo == 2
+    assert "fecha inválida" in error
+
+
 def test_estaciones_por_municipio_provincia_y_cp(capsys):
     por_municipio = _json(capsys, ["estaciones", "--municipio", "leganes", "--limit", "3"])
     assert por_municipio["consulta"] == "leganes"
