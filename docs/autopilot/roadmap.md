@@ -1,5 +1,18 @@
 # Roadmap y esquema de datos de itv-es
 
+## Ahora (01/01/2027)
+
+Antes de proponer, comprueba la orden o la página de verdad: si ya funciona, no es una tarea.
+
+**Ya hecho, no proponerlo:** v0.1, v0.3, v0.4 y v0.5: cálculo de plazos, tarifas con su norma, estaciones, comparador, MCP, visor web y paquete.
+
+**Lo siguiente, por orden:**
+
+1. Estaciones solo de fuentes oficiales (#63) y comparación honrada (#64).
+2. Coordenadas de las estaciones que no las tienen, con un geocodificador oficial (CartoCiudad) y su procedencia.
+3. Comunidades sin estaciones: Andalucía, Canarias, Baleares, Murcia, Ceuta y Melilla, solo con fuente oficial.
+4. Plazos de más vehículos del RD 920/2017: caravanas, remolques, agrícolas y vehículos de alquiler.
+
 Este documento define el alcance de las versiones `v0.1` a `v1.0`, el esquema
 previsto de los datos publicados y los riesgos técnicos y legales. Las fuentes
 oficiales están inventariadas en `docs/autopilot/fuentes.md`.
