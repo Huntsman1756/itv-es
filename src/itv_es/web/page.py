@@ -1,0 +1,254 @@
+"""Página HTML del visor web local de itv-es (CSS y JS inline, sin recursos externos)."""
+
+PAGINA_HTML = """<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>itv-es · visor web local</title>
+<style>
+:root {
+  --bg: #f5f6f8; --surface: #ffffff; --text: #0f1720; --muted: #5f6b7a;
+  --border: #dde2e8; --accent: #1f5fbf; --accent-soft: #edf2fa;
+  --ok: #11703f; --warn: #855400; --bad: #b42318;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0c1016; --surface: #131a22; --text: #e7edf3; --muted: #8b98a7;
+    --border: #273240; --accent: #5b9cf0; --accent-soft: rgba(91,156,240,.14);
+    --ok: #57c98f; --warn: #e3b448; --bad: #f47b72;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #f5f6f8; --surface: #ffffff; --text: #0f1720; --muted: #5f6b7a;
+  --border: #dde2e8; --accent: #1f5fbf; --accent-soft: #edf2fa;
+}
+:root[data-theme="dark"] {
+  --bg: #0c1016; --surface: #131a22; --text: #e7edf3; --muted: #8b98a7;
+  --border: #273240; --accent: #5b9cf0; --accent-soft: rgba(91,156,240,.14);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+}
+header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 14px 24px; border-bottom: 1px solid var(--border); background: var(--surface);
+}
+header h1 { font-size: 18px; margin: 0; }
+main { max-width: 1200px; margin: 0 auto; padding: 24px; }
+section { margin-bottom: 40px; }
+h2 { font-size: 18px; margin: 0 0 12px; }
+form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+label { display: flex; flex-direction: column; font-size: 12.5px; color: var(--muted); gap: 4px; }
+input, select {
+  min-height: 38px; padding: 6px 10px; border: 1px solid var(--border);
+  border-radius: 6px; background: var(--surface); color: var(--text); font: inherit;
+}
+button {
+  min-height: 38px; padding: 0 14px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--surface); color: var(--text); font: inherit; cursor: pointer;
+}
+button.primary { background: var(--accent); color: #ffffff; border-color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.resultado { margin-top: 14px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+th { color: var(--muted); font-weight: 600; }
+.src { color: var(--muted); font-size: 12px; margin-top: 8px; }
+.aviso { color: var(--warn); }
+a { color: var(--accent); }
+@media (max-width: 480px) {
+  header { padding: 12px 16px; }
+  main { padding: 16px; }
+  form { flex-direction: column; align-items: stretch; }
+  input, select, button { width: 100%; font-size: 16px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>itv-es · visor web local</h1>
+  <button type="button" id="tema" aria-label="Cambiar tema claro u oscuro">Tema</button>
+</header>
+<main>
+  <section id="bloque-cuando">
+    <h2>¿Cuándo me toca la ITV?</h2>
+    <form id="form-cuando">
+      <label for="matricula">Matrícula
+        <input id="matricula" name="matricula" type="text" autocomplete="off" placeholder="1234ABC" required>
+      </label>
+      <label for="fecha-matriculacion">Fecha de matriculación
+        <input id="fecha-matriculacion" name="fecha_matriculacion" type="date" required>
+      </label>
+      <label for="tipo-vehiculo">Tipo de vehículo
+        <select id="tipo-vehiculo" name="tipo_vehiculo">
+          <option value="turismo">Turismo</option>
+          <option value="motocicleta">Motocicleta</option>
+          <option value="furgoneta">Furgoneta</option>
+        </select>
+      </label>
+      <label for="fecha-ultima">Última ITV (opcional)
+        <input id="fecha-ultima" name="fecha_ultima_itv" type="date">
+      </label>
+      <button type="submit" class="primary">Calcular</button>
+    </form>
+    <div class="resultado" id="resultado-cuando" role="status" aria-live="polite"></div>
+  </section>
+
+  <section id="bloque-estaciones">
+    <h2>Estaciones cercanas</h2>
+    <form id="form-estaciones">
+      <label for="consulta-estacion">Provincia o municipio
+        <input id="consulta-estacion" name="provincia" type="text" autocomplete="off" placeholder="Valencia" required>
+      </label>
+      <button type="submit" class="primary">Buscar estaciones</button>
+    </form>
+    <div class="resultado" id="resultado-estaciones" role="status" aria-live="polite"></div>
+  </section>
+
+  <section id="bloque-comparar">
+    <h2>Comparador de tarifas</h2>
+    <form id="form-comparar">
+      <label for="provincia-comparar">Provincia
+        <input id="provincia-comparar" name="provincia" type="text" autocomplete="off" placeholder="Valencia" required>
+      </label>
+      <label for="tipo-comparar">Tipo de vehículo
+        <select id="tipo-comparar" name="tipo_vehiculo">
+          <option value="turismo_gasolina">Turismo gasolina</option>
+          <option value="turismo_diesel">Turismo diésel</option>
+          <option value="turismo_electrico">Turismo eléctrico</option>
+          <option value="moto">Moto</option>
+          <option value="ciclomotor">Ciclomotor</option>
+          <option value="furgoneta">Furgoneta</option>
+        </select>
+      </label>
+      <button type="submit" class="primary">Comparar</button>
+    </form>
+    <div class="resultado" id="resultado-comparar" role="status" aria-live="polite"></div>
+  </section>
+</main>
+<script>
+(function () {
+  var raiz = document.documentElement;
+  document.getElementById("tema").addEventListener("click", function () {
+    var actual = raiz.getAttribute("data-theme");
+    var oscuro = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    var siguiente = actual ? (actual === "dark" ? "light" : "dark") : (oscuro ? "light" : "dark");
+    raiz.setAttribute("data-theme", siguiente);
+  });
+
+  function el(tag, texto) {
+    var nodo = document.createElement(tag);
+    if (texto !== undefined) nodo.textContent = texto;
+    return nodo;
+  }
+
+  function enlace(texto, url) {
+    var a = el("a", texto);
+    a.href = url;
+    a.rel = "noopener noreferrer";
+    a.target = "_blank";
+    return a;
+  }
+
+  function fallo(contenedor, mensaje) {
+    contenedor.textContent = "";
+    contenedor.appendChild(el("p", mensaje));
+  }
+
+  document.getElementById("form-cuando").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var datos = new URLSearchParams(new FormData(ev.target));
+    var cont = document.getElementById("resultado-cuando");
+    fetch("/api/cuando?" + datos.toString())
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, datos: j }; }); })
+      .then(function (res) {
+        if (!res.ok) { fallo(cont, res.datos.error || "Error al calcular"); return; }
+        cont.textContent = "";
+        cont.appendChild(el("p", "Próxima ITV: " + res.datos.fecha_proxima + " (" + res.datos.estado + ")"));
+        var pie = el("p", "Fuente oficial");
+        pie.className = "src";
+        pie.appendChild(document.createTextNode(": "));
+        pie.appendChild(enlace(res.datos.fuente_url, res.datos.fuente_url));
+        cont.appendChild(pie);
+      })
+      .catch(function () { fallo(cont, "No se pudo consultar el servidor local"); });
+  });
+
+  document.getElementById("form-estaciones").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var datos = new URLSearchParams(new FormData(ev.target));
+    var cont = document.getElementById("resultado-estaciones");
+    fetch("/api/estaciones?" + datos.toString())
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, datos: j }; }); })
+      .then(function (res) {
+        if (!res.ok) { fallo(cont, res.datos.error || "Error en la búsqueda"); return; }
+        cont.textContent = "";
+        if (!res.datos.estaciones.length) { cont.appendChild(el("p", "Sin estaciones para esa consulta")); return; }
+        var tabla = el("table");
+        var cab = el("tr");
+        ["Estación", "Municipio", "Teléfono", "Cita"].forEach(function (t) { cab.appendChild(el("th", t)); });
+        tabla.appendChild(cab);
+        res.datos.estaciones.forEach(function (e) {
+          var fila = el("tr");
+          fila.appendChild(el("td", e.nombre || ""));
+          fila.appendChild(el("td", e.municipio || ""));
+          fila.appendChild(el("td", e.telefono || "—"));
+          var td = el("td");
+          if (e.enlace_cita) td.appendChild(enlace("Pedir cita", e.enlace_cita));
+          else td.textContent = "—";
+          fila.appendChild(td);
+          tabla.appendChild(fila);
+        });
+        cont.appendChild(tabla);
+      })
+      .catch(function () { fallo(cont, "No se pudo consultar el servidor local"); });
+  });
+
+  document.getElementById("form-comparar").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var datos = new URLSearchParams(new FormData(ev.target));
+    var cont = document.getElementById("resultado-comparar");
+    fetch("/api/comparar?" + datos.toString())
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, datos: j }; }); })
+      .then(function (res) {
+        if (!res.ok) { fallo(cont, res.datos.error || "Error al comparar"); return; }
+        var d = res.datos;
+        cont.textContent = "";
+        var resumen = "Precio local: " + (d.precio_local == null ? "—" : d.precio_local + " €");
+        if (d.ahorro_estimado != null) resumen += " · Ahorro estimado: " + d.ahorro_estimado + " €";
+        cont.appendChild(el("p", resumen));
+        if (d.explicacion) {
+          var aviso = el("p", d.explicacion);
+          aviso.className = "aviso";
+          cont.appendChild(aviso);
+        }
+        if (d.vecinas && d.vecinas.length) {
+          var tabla = el("table");
+          var cab = el("tr");
+          ["Provincia", "Precio", "Ahorro"].forEach(function (t) { cab.appendChild(el("th", t)); });
+          tabla.appendChild(cab);
+          d.vecinas.forEach(function (v) {
+            var fila = el("tr");
+            fila.appendChild(el("td", v.provincia));
+            fila.appendChild(el("td", v.precio == null ? "—" : v.precio + " €"));
+            fila.appendChild(el("td", v.ahorro == null ? "—" : v.ahorro + " €"));
+            tabla.appendChild(fila);
+          });
+          cont.appendChild(tabla);
+        }
+        var pie = el("p", "Fuente oficial");
+        pie.className = "src";
+        pie.appendChild(document.createTextNode(": "));
+        pie.appendChild(enlace(d.fuente_url, d.fuente_url));
+        cont.appendChild(pie);
+      })
+      .catch(function () { fallo(cont, "No se pudo consultar el servidor local"); });
+  });
+})();
+</script>
+</body>
+</html>
+"""

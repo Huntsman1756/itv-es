@@ -98,8 +98,34 @@ def test_ruta_desconocida_devuelve_404_json(servidor):
     assert "error" in datos
 
 
-def test_raiz_devuelve_texto_plano(servidor):
+def test_raiz_devuelve_html_con_calculadora(servidor):
     estado, tipo, cuerpo = _get(servidor, "/")
     assert estado == 200
-    assert tipo == "text/plain; charset=utf-8"
+    assert tipo == "text/html; charset=utf-8"
+    html = cuerpo.decode("utf-8")
     assert b"itv-es" in cuerpo
+    assert "¿Cuándo me toca la ITV?" in html
+    assert "Fuente oficial" in html
+    assert '<form id="form-cuando"' in html
+    assert '<form id="form-estaciones"' in html
+    assert '<form id="form-comparar"' in html
+    assert "/api/cuando" in html
+    assert "/api/estaciones" in html
+    assert "/api/comparar" in html
+
+
+def test_raiz_sin_recursos_ni_urls_externas(servidor):
+    _, _, cuerpo = _get(servidor, "/")
+    html = cuerpo.decode("utf-8")
+    assert "http://" not in html
+    assert "https://" not in html
+    assert "<script src=" not in html
+    assert "<link" not in html
+
+
+def test_raiz_incluye_css_responsive_y_tema_oscuro(servidor):
+    _, _, cuerpo = _get(servidor, "/")
+    html = cuerpo.decode("utf-8")
+    assert "@media (prefers-color-scheme: dark)" in html
+    assert "@media (max-width: 480px)" in html
+    assert ":focus-visible" in html

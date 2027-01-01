@@ -20,10 +20,10 @@ from itv_es.core.busqueda import buscar, sugerencias
 from itv_es.core.caducidad import proxima_itv
 from itv_es.core.comparador import comparar
 from itv_es.core.estado import resumen
+from itv_es.web.page import PAGINA_HTML
 
 FUENTE_URL_CADUCIDAD = "https://www.boe.es/buscar/act.php?id=BOE-A-2017-12841"
 FUENTE_URL_ESTACIONES = "https://www.aeca-itv.com/la-itv/donde-pasar-la-itv/"
-PAGINA_INICIAL = "itv-es · visor web local (la interfaz llega en la parte 2)\n"
 
 
 class ParametroInvalidoError(ValueError):
@@ -146,7 +146,7 @@ def build_handler():
             partes = urlsplit(self.path)
             ruta = partes.path
             if ruta == "/":
-                self._enviar(200, PAGINA_INICIAL.encode("utf-8"), "text/plain; charset=utf-8")
+                self._enviar(200, PAGINA_HTML.encode("utf-8"), "text/html; charset=utf-8")
                 return
             if ruta == "/api/estado":
                 self._json(200, _estado())
