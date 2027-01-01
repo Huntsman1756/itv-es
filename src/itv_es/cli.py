@@ -6,10 +6,20 @@ import argparse
 import json
 import sys
 from collections.abc import Sequence
+from pathlib import Path
 
 import unicodedata
 
 from itv_es import __version__
+from itv_es.data.estaciones import (
+    DIRECTORIO_DATOS,
+    EstacionInvalidaError,
+    construir_cobertura,
+    escribir_dataset,
+    recolectar_desde_manifiesto,
+    validar_dataset,
+    validar_ficheros,
+)
 from itv_es.data.tarifas import TarifaInvalidaError, cargar_tarifas
 
 
@@ -51,6 +61,28 @@ def _cmd_tarifas(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_datos(args: argparse.Namespace) -> int:
+    directorio = Path(getattr(args, "datos", None) or DIRECTORIO_DATOS)
+    try:
+        if args.accion == "regenerar":
+            destino = Path(args.salida) if args.salida else directorio
+            estaciones = recolectar_desde_manifiesto(args.fuente)
+            cobertura = construir_cobertura(estaciones)
+            validar_dataset(estaciones, cobertura)
+            escribir_dataset(destino, estaciones, cobertura)
+            resumen = {"ok": True, "registros": len(estaciones), "salida": str(destino)}
+        elif args.accion == "validar":
+            resumen = validar_ficheros(directorio)
+        else:
+            print("Uso: itv datos {validar,regenerar}", file=sys.stderr)
+            return 1
+    except EstacionInvalidaError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    print(json.dumps(resumen, ensure_ascii=False, indent=2))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="itv",
@@ -75,6 +107,13 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Ruta alternativa al JSON de tarifas (por defecto, el dataset del paquete).",
     )
+    datos = subcomandos.add_parser("datos", help="Valida o regenera el dataset de estaciones ITV.")
+    acciones = datos.add_subparsers(dest="accion")
+    validar = acciones.add_parser("validar", help="Valida estaciones.json y cobertura.json.")
+    validar.add_argument("--datos", default=None, help="Directorio del dataset a validar.")
+    regenerar = acciones.add_parser("regenerar", help="Reconstruye el dataset desde sus fuentes.")
+    regenerar.add_argument("--fuente", required=True, help="Manifiesto JSON con las fuentes.")
+    regenerar.add_argument("--salida", default=None, help="Directorio donde escribir el dataset.")
     return parser
 
 
@@ -86,6 +125,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     if args.comando == "tarifas":
         return _cmd_tarifas(args)
+    if args.comando == "datos":
+        return _cmd_datos(args)
     parser.print_help()
     return 0
 

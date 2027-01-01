@@ -11,3 +11,4 @@ Formato: JSON de Socrata, 5 filas (B02, B03, B04, B05, B06) sin modificar.
 
 corrupto.json es una copia de estaciones.json a la que se le quitó el campo
 "municipi" de la primera fila, para el test de validación estricta.
+estaciones.csv: exportación CSV de la misma ficha, 8 filas reales.
