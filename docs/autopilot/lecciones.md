@@ -5,3 +5,4 @@
 - 2027-01-01 (#27): Si una tarea falla por un error transitorio (429 rate limit), reintenta en la siguiente ronda sin cambiar el enfoque y documenta el progreso en commits tempranos para no perder trabajo
 - 2027-01-01 (#30): Cuando el issue exige un formato de entregable concreto (p. ej. informe con tabla y enumeración de casos no verificados), inclúyelo literalmente en la respuesta, no solo en el diff de datos
 - 2027-01-01 (#43): Al tocar los imports de un punto de entrada ejecutable por módulo, comprueba que el bloque `if __name__ == "__main__":` sigue siendo válido ejecutándolo o pasando lint antes de informar éxito
+- 2027-01-01 (#44): Cuando un test verifica contenido generado (descripciones, mensajes, textos), aserta propiedades semánticas del criterio de aceptación (p. ej. idioma español con marcadores concretos), no solo longitud o existencia
