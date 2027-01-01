@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  calidad:
+    name: Calidad (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Instalar el paquete y las herramientas de desarrollo
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --editable ".[dev]" build setuptools
+
+      - name: Ruff
+        run: ruff check src tests
+
+      - name: Integridad del dataset
+        run: python -m itv_es.data.integridad
+
+      - name: Validar el manifiesto server.json
+        run: python -m itv_es.data.integridad --manifiesto
+
+      - name: Pytest
+        run: python -m pytest -q
+
+      - name: Prueba de build del wheel
+        run: |
+          python -m build --outdir dist
+          python -m venv .venv-wheel
+          .venv-wheel/bin/python -m pip install --quiet dist/*.whl
+          .venv-wheel/bin/itv --version
+          .venv-wheel/bin/itv-mcp --help > /dev/null

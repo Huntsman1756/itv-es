@@ -18,12 +18,12 @@ from mcp.client.streamable_http import streamable_http_client
 from itv_es.core.caducidad import proxima_itv
 from itv_es.data.tarifas import TIPOS_VEHICULO, cargar_tarifas
 from itv_es.mcp_server import (
+    build_parser,
     itv_comparar_precios,
     itv_cuando_toca,
     itv_estaciones_cerca,
     itv_estado_datos,
     itv_reglas_comunidad,
-    build_parser,
     main,
     server,
 )
@@ -291,9 +291,11 @@ async def _conectar_stdio():
         env=ENTORNO_SUBPROCESO,
         cwd=RAIZ,
     )
-    async with stdio_client(parametros) as (lectura, escritura):
-        async with ClientSession(lectura, escritura) as session:
-            return await _verificar_protocolo(session)
+    async with (
+        stdio_client(parametros) as (lectura, escritura),
+        ClientSession(lectura, escritura) as session,
+    ):
+        return await _verificar_protocolo(session)
 
 
 def test_protocolo_stdio_herramientas_reales():
@@ -326,9 +328,8 @@ async def _esperar_escucha(proc, puerto):
     raise AssertionError(f"el servidor no escuchó en el puerto {puerto} a tiempo")
 
 
-async def _conectar_http():
-    puerto = _puerto_libre()
-    proc = subprocess.Popen(
+def _lanzar_servidor_http(puerto):
+    return subprocess.Popen(
         [
             sys.executable,
             "-m",
@@ -345,12 +346,19 @@ async def _conectar_http():
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
     )
+
+
+async def _conectar_http():
+    puerto = _puerto_libre()
+    proc = await asyncio.to_thread(_lanzar_servidor_http, puerto)
     try:
         await _esperar_escucha(proc, puerto)
         url = f"http://127.0.0.1:{puerto}/mcp"
-        async with streamable_http_client(url) as (lectura, escritura):
-            async with ClientSession(lectura, escritura) as session:
-                return await _verificar_protocolo(session)
+        async with (
+            streamable_http_client(url) as (lectura, escritura),
+            ClientSession(lectura, escritura) as session,
+        ):
+            return await _verificar_protocolo(session)
     finally:
         proc.terminate()
         try:
