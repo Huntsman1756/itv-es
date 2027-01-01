@@ -10,3 +10,4 @@
 - 2027-01-02 (#62): Al añadir validaciones nuevas más estrictas a un pipeline existente, ejecútalas primero contra el dataset publicado real del repo para comprobar que los datos actuales las cumplen antes de dar por correcta la implementación
 - 2027-01-01 (#69): Al documentar licencias en cobertura.json, describe las condiciones reales de la fuente citada sin atribuir licencias (p. ej. CC BY del portal) que no amparan los registros publicados
 - 2027-01-01 (#70): Cuando una respuesta web incluye metadatos derivados (p. ej. fuente_url común), calcúlalos sobre exactamente la misma lista que se serializa, no sobre otra variable
+- 2027-01-02 (#64): Cuando cambies el contrato de salida de una función (nuevos campos o campos renombrados), actualiza a la vez todos los consumidores (CLI, MCP, web y tests) y ejecuta un caso real end-to-end antes de informar éxito

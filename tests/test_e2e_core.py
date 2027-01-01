@@ -56,7 +56,8 @@ def test_flujo_core_completo_con_fixture_propio():
     assert resultado["ahorro_estimado"] == esperado["ahorro_estimado"]
     assert resultado["procedencia"]["local"]["id"] == esperado["procedencia_local"]
     assert barata["procedencia"]["id"] == esperado["procedencia_vecina"]
-    assert resultado["estacion_cercana"] is not None
+    assert resultado["estacion_cercana"] is None
+    assert resultado["estacion_provincia"] is not None
     assert resultado["explicacion"]
 
     # Resultado compuesto: la estación más cercana localizada por coordenadas

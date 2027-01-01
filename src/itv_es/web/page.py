@@ -278,12 +278,14 @@ a { color: var(--accent); }
           aviso.className = "aviso";
           cont.appendChild(aviso);
         }
-        if (d.vecinas && d.vecinas.length) {
+        function tablaVecinas(titulo, filas) {
+          if (!filas || !filas.length) return;
+          cont.appendChild(el("p", titulo));
           var tabla = el("table");
           var cab = el("tr");
           ["Provincia", "Precio", "Ahorro"].forEach(function (t) { cab.appendChild(el("th", t)); });
           tabla.appendChild(cab);
-          d.vecinas.forEach(function (v) {
+          filas.forEach(function (v) {
             var fila = el("tr");
             fila.appendChild(el("td", v.provincia));
             fila.appendChild(el("td", v.precio == null ? "—" : v.precio + " €"));
@@ -292,6 +294,8 @@ a { color: var(--accent); }
           });
           cont.appendChild(tabla);
         }
+        tablaVecinas("Vecinas más baratas", d.vecinas);
+        tablaVecinas("Vecinas más caras", d.vecinas_mas_caras);
         var pie = el("p", "Fuente oficial");
         pie.className = "src";
         pie.appendChild(document.createTextNode(": "));

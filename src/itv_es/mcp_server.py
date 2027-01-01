@@ -193,8 +193,10 @@ def itv_comparar_precios(
     entrada = _entrada_tarifa(resultado["comunidad"])
     if not incluir_vecinas:
         resultado["vecinas"] = []
+        resultado["vecinas_mas_caras"] = []
         resultado["vecina_mas_barata"] = None
         resultado["estacion_cercana"] = None
+        resultado["estacion_provincia"] = None
         resultado["ahorro_estimado"] = None
         resultado["explicacion"] = (
             f"{resultado['explicacion']} No se incluyen provincias limítrofes "

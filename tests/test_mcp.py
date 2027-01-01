@@ -206,13 +206,39 @@ def test_comparar_precios_provincia_con_tarifas():
     assert resultado["fuente_url"] == tarifas["aragon"]["fuente_url"]
 
 
+def test_comparar_precios_guadalajara_y_segovia():
+    guadalajara = itv_comparar_precios("turismo_diesel", provincia="Guadalajara")
+    assert guadalajara["vecinas"] == []
+    assert guadalajara["vecina_mas_barata"] is None
+    assert guadalajara["ahorro_estimado"] == 0.0
+    assert "ya es la más barata de la zona" in guadalajara["explicacion"]
+    assert all(vecina["precio"] > guadalajara["precio_local"]
+               for vecina in guadalajara["vecinas_mas_caras"])
+    assert all(vecina["estacion_cercana"] is None
+               for vecina in guadalajara["vecinas_mas_caras"])
+    assert all(vecina["estacion_provincia"] is not None
+               for vecina in guadalajara["vecinas_mas_caras"])
+    assert "no incluyen el coste del desplazamiento" in guadalajara["explicacion"]
+    assert "no incluyen IVA/IGIC" in guadalajara["explicacion"]
+
+    segovia = itv_comparar_precios("turismo_gasolina", provincia="Segovia")
+    assert [vecina["provincia"] for vecina in segovia["vecinas"]] == ["Guadalajara"]
+    assert segovia["vecina_mas_barata"]["provincia"] == "Guadalajara"
+    assert segovia["ahorro_estimado"] == 6.2
+    assert segovia["estacion_cercana"] is None
+    assert segovia["estacion_provincia"]["provincia"] == "Guadalajara"
+
+
 def test_comparar_precios_sin_vecinas():
     resultado = itv_comparar_precios(
         "turismo_gasolina", provincia="Huesca", incluir_vecinas=False
     )
 
     assert resultado["vecinas"] == []
+    assert resultado["vecinas_mas_caras"] == []
     assert resultado["vecina_mas_barata"] is None
+    assert resultado["estacion_cercana"] is None
+    assert resultado["estacion_provincia"] is None
     assert resultado["ahorro_estimado"] is None
     assert "incluir_vecinas=false" in resultado["explicacion"]
 
