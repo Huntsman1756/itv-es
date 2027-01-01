@@ -189,3 +189,37 @@ def test_skill_llms_server_y_guias_para_agentes():
     assert f"{GIT_URL} itv-mcp" in guias
     assert f"{GIT_URL} itv " in guias
     assert guias.count(GIT_URL) >= 7
+
+
+def test_readme_y_contributing_documentan_instalacion_mcp_y_datos():
+    readme = (RAIZ / "README.md").read_text(encoding="utf-8")
+    assert "actions/workflows/ci.yml/badge.svg" in readme
+    assert "MIT" in readme
+    assert GIT_URL in readme
+    assert "uvx --from itv-es" not in readme.replace(f"uvx --from {GIT_URL}", "")
+    for via in ("uv tool install", "uvx", "pip install", "docker"):
+        assert via in readme, f"falta la vía de instalación {via!r}"
+    # Ejemplos reales de salida CLI: JSON por defecto y modo tabla legible.
+    assert '"fecha_proxima": "2028-05-10"' in readme
+    assert '"precio": 41.72' in readme
+    assert "itv estaciones --municipio Madrid --limit 2 --table" in readme
+    assert "es-md-2802" in readme
+    # Configuración MCP copiar-y-pegar de los cinco clientes.
+    for cliente in ("Claude Desktop", "Claude Code", "Cursor", "Windsurf", "Codex CLI"):
+        assert cliente in readme, f"falta la configuración MCP de {cliente}"
+    assert '"mcpServers"' in readme
+    assert "[mcp_servers.itv-es]" in readme
+    assert '"command": "uvx"' in readme
+    # Preguntas reales para agentes y visor web con enlace a las fuentes.
+    assert "Preguntas reales para un agente IA" in readme
+    assert "itv web" in readme and "docs/autopilot/fuentes.md" in readme
+    # Resumen en inglés con marcadores concretos.
+    assert "## English summary" in readme
+    assert "MCP server" in readme and "Royal Decree 920/2017" in readme
+
+    contrib = (RAIZ / "CONTRIBUTING.md").read_text(encoding="utf-8")
+    assert "bash scripts/ci/run-checks.sh" in contrib
+    assert "tarifas.json" in contrib and "estaciones.json" in contrib
+    assert "itv datos regenerar" in contrib and "itv datos validar" in contrib
+    assert "docs/autopilot/fuentes.md" in contrib
+    assert "liberalizado" in contrib
