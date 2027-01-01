@@ -1,0 +1,29 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-09-29/server.schema.json",
+  "name": "io.github.Huntsman1756/itv-es",
+  "description": "Servidor MCP de solo lectura con datos oficiales de la ITV en España: próxima inspección, estaciones, comparación de precios, reglas por comunidad y estado del dataset.",
+  "version": "0.1.0",
+  "websiteUrl": "https://github.com/Huntsman1756/itv-es",
+  "repository": {
+    "url": "https://github.com/Huntsman1756/itv-es",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "git",
+      "identifier": "git+https://github.com/Huntsman1756/itv-es",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "runtimeHint": "uvx",
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "itv-mcp",
+          "valueHint": "entrypoint"
+        }
+      ]
+    }
+  ]
+}
