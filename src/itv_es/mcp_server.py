@@ -9,7 +9,10 @@ defecto: ``python -m itv_es.mcp_server``.
 
 from __future__ import annotations
 
+import argparse
 import json
+import sys
+from collections.abc import Sequence
 from datetime import date
 from typing import Any
 
@@ -207,11 +210,50 @@ for _herramienta in (
     server.tool()(_herramienta)
 
 
-def main() -> int:
-    """Arranca el servidor MCP en transporte stdio (por defecto)."""
-    server.run(transport="stdio")
+def _puerto(valor: str) -> int:
+    try:
+        puerto = int(valor)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"puerto inválido: {valor!r}") from None
+    if not 1 <= puerto <= 65535:
+        raise argparse.ArgumentTypeError("el puerto debe estar entre 1 y 65535")
+    return puerto
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="itv-mcp",
+        description="Servidor MCP de solo lectura con datos oficiales de la ITV en España.",
+    )
+    parser.add_argument(
+        "--transport",
+        choices=("stdio", "streamable-http"),
+        default="stdio",
+        help="Transporte MCP: stdio (por defecto) o streamable-http.",
+    )
+    parser.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="Interfaz de escucha en streamable-http (por defecto 127.0.0.1).",
+    )
+    parser.add_argument(
+        "--port",
+        type=_puerto,
+        default=8765,
+        help="Puerto de escucha en streamable-http (por defecto 8765).",
+    )
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Arranca el servidor MCP en transporte stdio (por defecto) o streamable-http."""
+    args = build_parser().parse_args(argv)
+    if args.transport == "stdio":
+        server.run(transport="stdio")
+    else:
+        server.run(transport="streamable-http", host=args.host, port=args.port)
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))
