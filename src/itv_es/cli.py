@@ -5,10 +5,11 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from collections.abc import Sequence
-from pathlib import Path
-
 import unicodedata
+from collections.abc import Sequence
+from datetime import date
+from pathlib import Path
+from typing import Any
 
 from itv_es import __version__
 from itv_es.data.estaciones import (
@@ -29,6 +30,86 @@ def _normalizar(texto: str) -> str:
     return " ".join(sin_tildes.lower().split())
 
 
+def _servidor_mcp():
+    """Importa el servidor MCP solo cuando el subcomando lo necesita.
+
+    ``mcp_server`` importa helpers de este módulo, así que la importación se
+    hace dentro de la función para evitar el ciclo al cargar la CLI.
+    """
+    from itv_es import mcp_server
+
+    return mcp_server
+
+
+def _error(mensaje: str, codigo: int = 1) -> int:
+    print(f"Error: {mensaje}", file=sys.stderr)
+    return codigo
+
+
+def _valor_celda(valor: Any) -> str:
+    if valor is None:
+        return "-"
+    if isinstance(valor, bool):
+        return "sí" if valor else "no"
+    if isinstance(valor, (str, int, float)):
+        return str(valor)
+    return json.dumps(valor, ensure_ascii=False)
+
+
+def _tabla_texto(filas: list[dict[str, Any]], columnas: Sequence[str] | None = None) -> str:
+    if not filas:
+        return "(sin resultados)"
+    columnas = list(columnas or filas[0].keys())
+    celdas = [[_valor_celda(fila.get(columna)) for columna in columnas] for fila in filas]
+    anchos = [
+        max(len(columna), *(len(fila[i]) for fila in celdas))
+        for i, columna in enumerate(columnas)
+    ]
+    cabecera = "  ".join(columna.upper().ljust(anchos[i]) for i, columna in enumerate(columnas))
+    separador = "  ".join("-" * ancho for ancho in anchos)
+    cuerpo = [
+        "  ".join(valor.ljust(anchos[i]) for i, valor in enumerate(fila)) for fila in celdas
+    ]
+    return "\n".join([cabecera.rstrip(), separador, *cuerpo])
+
+
+def _pares(clave: str, valor: Any) -> list[str]:
+    if isinstance(valor, dict):
+        lineas: list[str] = []
+        for subclave, subvalor in valor.items():
+            lineas.extend(_pares(f"{clave}.{subclave}", subvalor))
+        return lineas
+    return [f"{clave}: {_valor_celda(valor)}"]
+
+
+def _formato_tabla(datos: Any, columnas: Sequence[str] | None = None) -> str:
+    if isinstance(datos, list):
+        return _tabla_texto(datos, columnas)
+    if not isinstance(datos, dict):
+        return _valor_celda(datos)
+    lineas: list[str] = []
+    bloques: list[str] = []
+    for clave, valor in datos.items():
+        if isinstance(valor, list) and valor and isinstance(valor[0], dict):
+            bloques.append(f"{clave} ({len(valor)}):\n" + _tabla_texto(valor, columnas))
+        else:
+            lineas.extend(_pares(clave, valor))
+    if lineas:
+        bloques.insert(0, "\n".join(lineas))
+    return "\n\n".join(bloques)
+
+
+def _imprimir(datos: Any, args: argparse.Namespace, columnas: Sequence[str] | None = None) -> None:
+    if getattr(args, "table", False):
+        print(_formato_tabla(datos, columnas))
+        return
+    print(json.dumps(datos, ensure_ascii=False, indent=2))
+
+
+_COLUMNAS_ESTACIONES = ("id", "nombre", "municipio", "provincia", "codigo_postal", "telefono")
+_COLUMNAS_VECINAS = ("provincia", "comunidad", "precio", "ahorro")
+
+
 def _buscar_tarifa(tarifas: list[dict], comunidad: str) -> dict | None:
     buscado = _normalizar(comunidad)
     slug = buscado.replace(" ", "-")
@@ -47,18 +128,87 @@ def _cmd_tarifas(args: argparse.Namespace) -> int:
     try:
         tarifas = cargar_tarifas(args.datos)["tarifas"]
     except TarifaInvalidaError as exc:
-        print(str(exc), file=sys.stderr)
-        return 2
-    entrada = _buscar_tarifa(tarifas, args.comunidad)
+        return _error(str(exc), 2)
+    comunidad = getattr(args, "comunidad", None) or getattr(args, "provincia", None)
+    entrada = _buscar_tarifa(tarifas, comunidad)
     if entrada is None:
         disponibles = ", ".join(t["id"] for t in tarifas)
-        print(
-            f"Comunidad desconocida: {args.comunidad!r}. Disponibles: {disponibles}",
-            file=sys.stderr,
+        return _error(
+            f"comunidad desconocida: {comunidad!r}; probá con una de: {disponibles} "
+            f"(p. ej. itv precios --provincia {tarifas[0]['id']})."
         )
-        return 1
-    print(json.dumps(entrada, ensure_ascii=False, indent=2))
+    if getattr(args, "tipo", None):
+        precios = entrada.get("precios", {})
+        if args.tipo not in precios:
+            return _error(
+                f"tipo de vehículo desconocido: {args.tipo!r}; "
+                f"usa uno de: {', '.join(precios)}."
+            )
+        entrada = {**entrada, "tipo": args.tipo, "precio": precios[args.tipo]}
+    _imprimir(entrada, args)
     return 0
+
+
+def _cmd_cuando(args: argparse.Namespace) -> int:
+    try:
+        datos = _servidor_mcp().itv_cuando_toca(args.tipo, args.matriculacion, args.ultima)
+    except ValueError as exc:
+        return _error(
+            f"{exc}. Probá con: itv cuando --tipo turismo --matriculacion 2020-05-10 "
+            "[--ultima 2024-05-08] (fechas en formato AAAA-MM-DD)."
+        )
+    _imprimir(datos, args)
+    return 0
+
+
+def _cmd_estaciones(args: argparse.Namespace) -> int:
+    consulta = args.cp or args.municipio or args.provincia
+    if not consulta:
+        return _error(
+            "indicá --cp, --municipio o --provincia "
+            "(p. ej. itv estaciones --municipio Madrid)."
+        )
+    datos = _servidor_mcp().itv_estaciones_cerca(
+        codigo_postal=args.cp,
+        municipio=args.municipio,
+        provincia=args.provincia,
+        limite=args.limit,
+    )
+    if not datos["estaciones"]:
+        pistas = datos["sugerencias"]
+        if pistas:
+            return _error(
+                f"no hay estaciones ITV para {consulta!r}; quizá quisiste decir: "
+                f"{', '.join(pistas)}. Probá con: itv estaciones --municipio "
+                f'"{pistas[0]}" o --provincia "{pistas[0]}".'
+            )
+        return _error(
+            f"no hay estaciones ITV para {consulta!r}. Probá con: "
+            "itv estaciones --municipio Madrid o --provincia Valencia; "
+            "consultá la cobertura con: itv estado."
+        )
+    _imprimir(datos, args, _COLUMNAS_ESTACIONES)
+    return 0
+
+
+def _cmd_comparar(args: argparse.Namespace) -> int:
+    try:
+        datos = _servidor_mcp().itv_comparar_precios(args.tipo, provincia=args.provincia)
+    except ValueError as exc:
+        return _error(
+            f"{exc}. Probá con: itv comparar --provincia Valencia --tipo turismo_gasolina."
+        )
+    _imprimir(datos, args, _COLUMNAS_VECINAS)
+    return 0
+
+
+def _cmd_estado(args: argparse.Namespace) -> int:
+    _imprimir(_servidor_mcp().itv_estado_datos(), args)
+    return 0
+
+
+def _cmd_mcp(args: argparse.Namespace) -> int:
+    return _servidor_mcp().main(["--transport", args.transport, "--port", str(args.port)])
 
 
 def _cmd_datos(args: argparse.Namespace) -> int:
@@ -83,6 +233,48 @@ def _cmd_datos(args: argparse.Namespace) -> int:
     return 0
 
 
+def _parser_tabla() -> argparse.ArgumentParser:
+    """``--table`` aceptado también después del subcomando sin pisar el global."""
+    tabla = argparse.ArgumentParser(add_help=False)
+    tabla.add_argument(
+        "--table",
+        action="store_true",
+        default=argparse.SUPPRESS,
+        help="Muestra la salida como tabla legible en vez de JSON.",
+    )
+    return tabla
+
+
+def _fecha(valor: str) -> str:
+    try:
+        date.fromisoformat(valor)
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"fecha inválida: {valor!r}; usa el formato AAAA-MM-DD (p. ej. 2020-05-10)"
+        ) from None
+    return valor
+
+
+def _limite(valor: str) -> int:
+    try:
+        limite = int(valor)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"límite inválido: {valor!r}") from None
+    if limite < 1:
+        raise argparse.ArgumentTypeError("el límite debe ser un entero >= 1")
+    return limite
+
+
+def _puerto(valor: str) -> int:
+    try:
+        puerto = int(valor)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"puerto inválido: {valor!r}") from None
+    if not 1 <= puerto <= 65535:
+        raise argparse.ArgumentTypeError("el puerto debe estar entre 1 y 65535")
+    return puerto
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="itv",
@@ -93,9 +285,16 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Muestra la versión en JSON y termina.",
     )
+    parser.add_argument(
+        "--table",
+        action="store_true",
+        help="Muestra la salida como tabla legible en vez de JSON.",
+    )
+    tabla = _parser_tabla()
     subcomandos = parser.add_subparsers(dest="comando")
     tarifas = subcomandos.add_parser(
         "tarifas",
+        parents=[tabla],
         help="Consulta la tarifa o horquilla por tipo de vehículo de una comunidad.",
     )
     tarifas.add_argument(
@@ -103,9 +302,109 @@ def build_parser() -> argparse.ArgumentParser:
         help="Identificador o nombre de la comunidad (p. ej. cataluna, madrid).",
     )
     tarifas.add_argument(
+        "--tipo",
+        default=None,
+        help="Tipo de vehículo concreto (p. ej. turismo_diesel) del que mostrar el precio.",
+    )
+    tarifas.add_argument(
         "--datos",
         default=None,
         help="Ruta alternativa al JSON de tarifas (por defecto, el dataset del paquete).",
+    )
+    precios = subcomandos.add_parser(
+        "precios",
+        parents=[tabla],
+        help="Alias de tarifas: consulta la tarifa de una provincia o comunidad.",
+    )
+    precios.add_argument(
+        "--provincia",
+        required=True,
+        help="Provincia o comunidad (p. ej. Madrid, cataluna).",
+    )
+    precios.add_argument(
+        "--tipo",
+        default=None,
+        help="Tipo de vehículo concreto (p. ej. turismo_diesel) del que mostrar el precio.",
+    )
+    precios.add_argument(
+        "--datos",
+        default=None,
+        help="Ruta alternativa al JSON de tarifas (por defecto, el dataset del paquete).",
+    )
+    cuando = subcomandos.add_parser(
+        "cuando",
+        parents=[tabla],
+        help="Calcula cuándo toca la próxima ITV de un vehículo (RD 920/2017).",
+    )
+    cuando.add_argument(
+        "--tipo",
+        default="turismo",
+        help="turismo, motocicleta (o moto), ciclomotor o furgoneta (por defecto turismo).",
+    )
+    cuando.add_argument(
+        "--matriculacion",
+        type=_fecha,
+        required=True,
+        help="Primera matriculación en formato AAAA-MM-DD (p. ej. 2020-05-10).",
+    )
+    cuando.add_argument(
+        "--ultima",
+        type=_fecha,
+        default=None,
+        help="Fecha de la última ITV en formato AAAA-MM-DD (p. ej. 2024-05-08).",
+    )
+    estaciones = subcomandos.add_parser(
+        "estaciones",
+        parents=[tabla],
+        help="Busca estaciones ITV por código postal, municipio o provincia.",
+    )
+    estaciones.add_argument("--cp", default=None, help="Código postal (p. ej. 28001).")
+    estaciones.add_argument(
+        "--municipio", default=None, help="Municipio (sin distinguir tildes ni mayúsculas)."
+    )
+    estaciones.add_argument("--provincia", default=None, help="Provincia.")
+    estaciones.add_argument(
+        "--limit",
+        type=_limite,
+        default=10,
+        help="Número máximo de estaciones devueltas (por defecto 10).",
+    )
+    comparar = subcomandos.add_parser(
+        "comparar",
+        parents=[tabla],
+        help="Compara la tarifa local con las provincias limítrofes más baratas.",
+    )
+    comparar.add_argument(
+        "--provincia",
+        required=True,
+        help="Provincia o código postal de partida (p. ej. Madrid, 28001).",
+    )
+    comparar.add_argument(
+        "--tipo",
+        required=True,
+        help="turismo_gasolina, turismo_diesel, turismo_electrico, moto, ciclomotor o furgoneta.",
+    )
+    subcomandos.add_parser(
+        "estado",
+        parents=[tabla],
+        help="Muestra la cobertura, las fechas y las fuentes del dataset.",
+    )
+    mcp = subcomandos.add_parser(
+        "mcp",
+        parents=[tabla],
+        help="Arranca el servidor MCP (stdio o streamable-http).",
+    )
+    mcp.add_argument(
+        "--transport",
+        choices=("stdio", "streamable-http"),
+        default="stdio",
+        help="Transporte MCP: stdio (por defecto) o streamable-http.",
+    )
+    mcp.add_argument(
+        "--port",
+        type=_puerto,
+        default=8765,
+        help="Puerto de escucha en streamable-http (por defecto 8765).",
     )
     datos = subcomandos.add_parser("datos", help="Valida o regenera el dataset de estaciones ITV.")
     acciones = datos.add_subparsers(dest="accion")
@@ -123,8 +422,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.version:
         print(json.dumps({"name": "itv-es", "version": __version__}, ensure_ascii=False))
         return 0
-    if args.comando == "tarifas":
+    if args.comando in {"tarifas", "precios"}:
         return _cmd_tarifas(args)
+    if args.comando == "cuando":
+        return _cmd_cuando(args)
+    if args.comando == "estaciones":
+        return _cmd_estaciones(args)
+    if args.comando == "comparar":
+        return _cmd_comparar(args)
+    if args.comando == "estado":
+        return _cmd_estado(args)
+    if args.comando == "mcp":
+        return _cmd_mcp(args)
     if args.comando == "datos":
         return _cmd_datos(args)
     parser.print_help()
