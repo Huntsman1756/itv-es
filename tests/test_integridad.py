@@ -54,6 +54,19 @@ def test_detecta_estaciones_inexistentes(tmp_path):
     assert "estaciones.json" in str(error.value)
 
 
+def test_detecta_esquema_congelado_incompatible(monkeypatch):
+    """La comprobación de integridad también valida la instantánea congelada."""
+    from itv_es.data import esquema
+
+    roto = esquema.esquema_actual()
+    roto["estaciones"]["obligatorios"] = tuple(
+        campo for campo in roto["estaciones"]["obligatorios"] if campo != "fuente_url"
+    )
+    monkeypatch.setattr(esquema, "esquema_actual", lambda: roto)
+    with pytest.raises(IntegridadError, match="fuente_url"):
+        validar_datos()
+
+
 def test_valida_el_manifiesto_del_repositorio():
     resumen = validar_manifiesto()
     assert resumen["ok"] is True

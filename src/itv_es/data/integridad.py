@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from itv_es import __version__
+from itv_es.data.esquema import verificar_compatibilidad
 from itv_es.data.estaciones import EstacionInvalidaError, validar_ficheros
 from itv_es.data.tarifas import validar_tarifas
 
@@ -49,6 +50,9 @@ def validar_datos(directorio: str | Path | None = None) -> dict[str, Any]:
     errores = validar_tarifas(tarifas)
     if errores:
         raise IntegridadError("tarifas.json: " + "; ".join(errores))
+    incompatibles = verificar_compatibilidad()
+    if incompatibles:
+        raise IntegridadError("esquema congelado: " + "; ".join(incompatibles))
     return {
         "ok": True,
         "estaciones": estaciones["registros"],
