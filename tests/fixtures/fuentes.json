@@ -9,6 +9,9 @@
     "valencia": "itv_valencia/estaciones.json",
     "extremadura": "itv_extremadura/estaciones.xlsx",
     "galicia": "itv_galicia/estaciones.csv",
-    "rioja": "itv_rioja/estaciones.geojson"
+    "rioja": "itv_rioja/estaciones.geojson",
+    "andalucia": "itv_andalucia/estaciones.html",
+    "canarias": "itv_canarias/estaciones.json",
+    "baleares": "itv_baleares/estaciones.html"
   }
 }

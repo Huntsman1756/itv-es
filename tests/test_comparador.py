@@ -130,8 +130,7 @@ def test_vecina_con_tarifa_sin_verificar_se_excluye_con_palabras():
     assert resultado["ahorro_estimado"] > 0
 
 
-@pytest.mark.parametrize("consulta", ["Sevilla", "41001", "Illes Balears", "Ceuta", "Cantabria",
-                                      "Asturias", "Navarra"])
+@pytest.mark.parametrize("consulta", ["Ceuta", "Cantabria", "Asturias", "Navarra", "Melilla"])
 def test_comunidad_sin_estaciones_responde_sin_listado_oficial(consulta):
     resultado = comparar(consulta, "turismo_gasolina")
 

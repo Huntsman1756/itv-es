@@ -8,10 +8,12 @@ import pytest
 from itv_es.data.estaciones import (
     CAMPOS_FUENTE_OBLIGATORIOS,
     COMUNIDAD_AUTONOMA_CATALUNA,
+    COMUNIDAD_DE_PROVINCIA,
     COMUNIDADES,
     FUENTE_URL_CATALUNA,
     EstacionInvalidaError,
     construir_cobertura,
+    deduplicar_estaciones,
     extraer_fichas,
     extraer_marcadores,
     recolectar_desde_manifiesto,
@@ -334,6 +336,7 @@ def test_dataset_esquema_y_orden():
         sum(CONTEO_PARTE_2.values())
         + sum(CONTEO_PARTE_3.values())
         + sum(CONTEO_PARTE_3_FINAL.values())
+        + sum(CONTEO_PARTE_2_DE_4.values())
     )
 
     geocodificados = 0
@@ -351,10 +354,11 @@ def test_dataset_esquema_y_orden():
         for campo in CAMPOS_OBLIGATORIOS:
             assert registro[campo] not in (None, "")
         comunidad = registro["comunidad_autonoma"]
-        assert comunidad in (*COMUNIDADES_PARTE_2, *COMUNIDADES_PARTE_3, *PARTE_3_FINAL)
+        assert comunidad in (*COMUNIDADES_PARTE_2, *COMUNIDADES_PARTE_3, *PARTE_3_FINAL,
+                              *FUENTE_PREFIJO_PARTE_2_DE_4)
         assert "aeca-itv.com" not in registro["fuente_url"]
         prefijo = {**FUENTE_PREFIJO_PARTE_2, **FUENTE_PREFIJO_PARTE_3,
-                   **FUENTE_PREFIJO_FINAL}[comunidad]
+                   **FUENTE_PREFIJO_FINAL, **FUENTE_PREFIJO_PARTE_2_DE_4}[comunidad]
         assert registro["fuente_url"].startswith(prefijo)
 
     ids = [registro["id"] for registro in registros]
@@ -365,6 +369,7 @@ def test_dataset_esquema_y_orden():
     conteo = Counter(CONTEO_PARTE_2)
     conteo.update(CONTEO_PARTE_3)
     conteo.update(CONTEO_PARTE_3_FINAL)
+    conteo.update(CONTEO_PARTE_2_DE_4)
     assert Counter(registro["comunidad_autonoma"] for registro in registros) == conteo
 
     # El fichero incluye, byte a byte, los registros de las fuentes oficiales.
@@ -450,9 +455,14 @@ def test_aeca_usa_los_campos_reales_de_la_fuente():
 
 DATOS = Path(__file__).resolve().parents[1] / "src" / "itv_es" / "data"
 MANIFIESTO = FIXTURES_DIR / "fuentes.json"
-COMUNIDADES_AUSENTES = {"Andalucía", "Asturias", "Canarias", "Cantabria", "Ceuta",
-                        "Illes Balears", "Melilla", "Navarra", "País Vasco",
-                        "Región de Murcia"}
+COMUNIDADES_AUSENTES = {"Asturias", "Cantabria", "Ceuta", "Melilla", "Navarra",
+                        "País Vasco", "Región de Murcia"}
+CONTEO_PARTE_2_DE_4 = {"Andalucía": 8, "Canarias": 2, "Illes Balears": 1}
+FUENTE_PREFIJO_PARTE_2_DE_4 = {
+    "Andalucía": "https://www.veiasa.es/",
+    "Canarias": "https://www.gobiernodecanarias.org/",
+    "Illes Balears": "https://www.conselldemallorca.es/",
+}
 
 
 def _parte_3_final(comunidad):
@@ -520,7 +530,7 @@ def test_cobertura_publicada_ordenada_y_con_motivos():
     ausentes = {e["comunidad"]: e["motivo"] for e in cobertura if not e["incluida"]}
     assert set(ausentes) == COMUNIDADES_AUSENTES and all(ausentes.values())
     incluidas = {e["comunidad"]: e["registros"] for e in cobertura if e["incluida"]}
-    assert incluidas == {**incluidas, **CONTEO_PARTE_3_FINAL}
+    assert incluidas == {**incluidas, **CONTEO_PARTE_3_FINAL, **CONTEO_PARTE_2_DE_4}
 
 
 def test_manifiesto_llama_a_todas_las_fuentes():
@@ -651,7 +661,9 @@ def _comprobar_comunidad(comunidad):
 
 def test_recolectar_estaciones_andalucia():
     estaciones = _comprobar_comunidad("Andalucía")
-    assert {e["provincia"] for e in estaciones} == {"Sevilla", "Málaga"}
+    assert {e["provincia"] for e in estaciones} == {
+        "Almería", "Cádiz", "Córdoba", "Granada", "Huelva", "Jaén", "Málaga", "Sevilla"
+    }
     antequera = next(e for e in estaciones if e["id"] == "es-an-5116969")
     assert antequera["municipio"] == "Antequera" and antequera["codigo_postal"] == "29200"
     assert antequera["lat"] == 37.038465 and antequera["lon"] == -4.530294
@@ -688,3 +700,50 @@ def test_estaciones_comunidad_falla_si_el_cp_no_es_de_la_comunidad():
     with pytest.raises(EstacionInvalidaError, match="CP fuera de Canarias"):
         recolectar_estaciones_canarias(datos.replace("38900", "28001"),
                                        capturado_en=CAPTURADO_EN)
+
+
+# Dataset publicado con las estaciones de Andalucía, Canarias y Baleares (#89).
+COMUNIDADES_PARTE_2_DE_4 = ("Andalucía", "Canarias", "Illes Balears")
+
+
+def _nuevas_parte_2():
+    estaciones = []
+    for comunidad in COMUNIDADES_PARTE_2_DE_4:
+        ruta, recolectar, _, _ = COMUNIDADES_SIN_COBERTURA[comunidad]
+        estaciones += recolectar(FIXTURES_DIR / ruta, capturado_en=PARTE_3_CAPTURADO)
+    return estaciones
+
+
+def test_dataset_publicado_cubre_cada_provincia_de_andalucia_canarias_y_baleares():
+    estaciones = json.loads(DATASET.read_text(encoding="utf-8"))
+    por_comunidad = {}
+    for estacion in estaciones:
+        por_comunidad.setdefault(estacion["comunidad_autonoma"], []).append(estacion)
+    for comunidad in COMUNIDADES_PARTE_2_DE_4:
+        provincias = {p for p, c in COMUNIDAD_DE_PROVINCIA.items() if c == comunidad}
+        presentes = {e["provincia"] for e in por_comunidad.get(comunidad, [])}
+        assert presentes == provincias, comunidad
+    for estacion in _nuevas_parte_2():
+        assert estacion["id"] in {e["id"] for e in estaciones}
+        assert estacion["fuente_url"].startswith("https://") and estacion["capturado_en"]
+
+
+def test_dedup_no_reporta_duplicados_entre_las_estaciones_nuevas_y_el_dataset():
+    estaciones = json.loads(DATASET.read_text(encoding="utf-8"))
+    nuevas = _nuevas_parte_2()
+    ids_nuevos = {e["id"] for e in nuevas}
+    existentes = [e for e in estaciones if e["id"] not in ids_nuevos]
+    assert deduplicar_estaciones(nuevas, existentes=existentes) == sorted(
+        nuevas, key=lambda e: e["id"]
+    )
+
+
+def test_dedup_descarta_repetidas_por_direccion_o_coordenadas():
+    estaciones = json.loads(DATASET.read_text(encoding="utf-8"))
+    nuevas = json.loads(
+        (FIXTURES_DIR / "dedup" / "estaciones_nuevas.json").read_text(encoding="utf-8")
+    )
+    assert [e["id"] for e in nuevas] == ["es-an-9001", "es-an-9002", "es-an-9003"]
+    resultado = deduplicar_estaciones(nuevas, existentes=estaciones)
+    # 9001 repite dirección y CP de es-ar-2201; 9002, sus coordenadas.
+    assert [e["id"] for e in resultado] == ["es-an-9003"]
