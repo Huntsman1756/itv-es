@@ -17,12 +17,18 @@ from itv_es.data.estaciones import (
     recolectar_desde_manifiesto,
     recolectar_estaciones,
     recolectar_estaciones_aeca,
+    recolectar_estaciones_andalucia,
     recolectar_estaciones_aragon,
+    recolectar_estaciones_baleares,
+    recolectar_estaciones_canarias,
     recolectar_estaciones_castilla_la_mancha,
     recolectar_estaciones_castilla_leon,
+    recolectar_estaciones_ceuta,
     recolectar_estaciones_extremadura,
     recolectar_estaciones_galicia,
     recolectar_estaciones_madrid,
+    recolectar_estaciones_melilla,
+    recolectar_estaciones_murcia,
     recolectar_estaciones_rioja,
     recolectar_estaciones_valencia,
     serializar_dataset,
@@ -605,3 +611,80 @@ def test_comunidad_excluida_devuelve_lista_vacia_sin_filtrar_la_fuente_retirada(
         resultado = itv_estaciones_cerca(provincia=comunidad, limite=50)
         assert resultado["estaciones"] == [] and resultado["total"] == 0
         assert "aeca-itv.com" not in json.dumps(resultado, ensure_ascii=False).lower()
+
+
+# Comunidades sin cobertura: fixture grabado en el formato real de cada fuente.
+COMUNIDADES_SIN_COBERTURA = {
+    "Andalucía": ("itv_andalucia/estaciones.html", recolectar_estaciones_andalucia, "es-an-",
+                  "https://www.veiasa.es/itv/estaciones-itv/estaciones-fijas"),
+    "Canarias": (
+        "itv_canarias/estaciones.json", recolectar_estaciones_canarias, "es-cn-",
+        "https://www.gobiernodecanarias.org/industria/temas/itv/Estaciones_ITV/itv_canarias.json",
+    ),
+    "Illes Balears": ("itv_baleares/estaciones.html", recolectar_estaciones_baleares, "es-ib-",
+                      "https://www.conselldemallorca.es/itv"),
+    "Región de Murcia": ("itv_murcia/estaciones.html", recolectar_estaciones_murcia, "es-mc-",
+                         "https://mui.carm.es/web/mui/listado-de-estaciones-itv-autorizadas"),
+    "Ceuta": ("itv_ceuta/estaciones.html", recolectar_estaciones_ceuta, "es-ce-",
+              "https://www.itevelesa.com/es/nuestras-estaciones/itv-ceuta"),
+    "Melilla": ("itv_melilla/estaciones.html", recolectar_estaciones_melilla, "es-ml-",
+                "https://melilla.ivesur.es/?page_id=247"),
+}
+
+
+def _comprobar_comunidad(comunidad):
+    ruta, recolectar, prefijo, fuente_url = COMUNIDADES_SIN_COBERTURA[comunidad]
+    estaciones = recolectar(FIXTURES_DIR / ruta, capturado_en=CAPTURADO_EN)
+    assert estaciones
+    ids = [e["id"] for e in estaciones]
+    assert ids == sorted(ids) and len(set(ids)) == len(ids)
+    for estacion in estaciones:
+        assert list(estacion) == CAMPOS
+        assert all(estacion[c] not in (None, "") for c in CAMPOS_OBLIGATORIOS)
+        assert estacion["comunidad_autonoma"] == comunidad
+        assert estacion["id"].startswith(prefijo)
+        assert estacion["fuente_url"] == fuente_url
+        assert estacion["capturado_en"] == CAPTURADO_EN
+        assert estacion["provincia"]
+    return estaciones
+
+
+def test_recolectar_estaciones_andalucia():
+    estaciones = _comprobar_comunidad("Andalucía")
+    assert {e["provincia"] for e in estaciones} == {"Sevilla", "Málaga"}
+    antequera = next(e for e in estaciones if e["id"] == "es-an-5116969")
+    assert antequera["municipio"] == "Antequera" and antequera["codigo_postal"] == "29200"
+    assert antequera["lat"] == 37.038465 and antequera["lon"] == -4.530294
+
+
+def test_recolectar_estaciones_canarias():
+    estaciones = _comprobar_comunidad("Canarias")
+    assert {e["provincia"] for e in estaciones} == {"Las Palmas", "Santa Cruz de Tenerife"}
+
+
+def test_recolectar_estaciones_baleares():
+    estaciones = _comprobar_comunidad("Illes Balears")
+    assert estaciones[0]["municipio"] == "Inca"
+    assert estaciones[0]["lat"] == 39.72457 and estaciones[0]["lon"] == 2.92099
+
+
+def test_recolectar_estaciones_murcia():
+    estaciones = _comprobar_comunidad("Región de Murcia")
+    assert estaciones[0]["municipio"] == "Lorquí"
+
+
+def test_recolectar_estaciones_ceuta():
+    estaciones = _comprobar_comunidad("Ceuta")
+    assert estaciones[0]["municipio"] == "Ceuta" and estaciones[0]["lat"] == 35.876197
+
+
+def test_recolectar_estaciones_melilla():
+    estaciones = _comprobar_comunidad("Melilla")
+    assert {e["id"] for e in estaciones} == {"es-ml-5201", "es-ml-5202"}
+
+
+def test_estaciones_comunidad_falla_si_el_cp_no_es_de_la_comunidad():
+    datos = (FIXTURES_DIR / COMUNIDADES_SIN_COBERTURA["Canarias"][0]).read_text("utf-8")
+    with pytest.raises(EstacionInvalidaError, match="CP fuera de Canarias"):
+        recolectar_estaciones_canarias(datos.replace("38900", "28001"),
+                                       capturado_en=CAPTURADO_EN)

@@ -1042,6 +1042,344 @@ def recolectar_estaciones_rioja(origen, *, capturado_en):
     return _validar_y_ordenar(estaciones)
 
 
+FUENTE_URL_ANDALUCIA = "https://www.veiasa.es/itv/estaciones-itv/estaciones-fijas"
+FUENTE_URL_CANARIAS = (
+    "https://www.gobiernodecanarias.org/industria/temas/itv/Estaciones_ITV/itv_canarias.json"
+)
+FUENTE_URL_BALEARES = "https://www.conselldemallorca.es/itv"
+FUENTE_URL_MURCIA = "https://mui.carm.es/web/mui/listado-de-estaciones-itv-autorizadas"
+FUENTE_URL_CEUTA = "https://www.itevelesa.com/es/nuestras-estaciones/itv-ceuta"
+FUENTE_URL_MELILLA = "https://melilla.ivesur.es/?page_id=247"
+
+
+def _provincia_de_cp(cp, comunidad, contexto):
+    esperado = PROVINCIAS_POR_CP.get((cp or "")[:2])
+    if esperado is None or esperado[1] != comunidad:
+        raise EstacionInvalidaError(f"{contexto}: CP fuera de {comunidad}: {cp!r}")
+    return esperado[0]
+
+
+def _slug_comunidad(texto):
+    sin_tildes = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode("ascii")
+    slug = re.sub(r"[^a-z0-9]+", "-", sin_tildes.lower()).strip("-")
+    if not slug:
+        raise EstacionInvalidaError(f"Estación sin código resoluble: {texto!r}")
+    return slug
+
+
+def _telefono_opcional(texto):
+    valor = " ".join((texto or "").split())
+    return valor or None
+
+
+def _fijar_coordenadas(estacion, lat, lon, contexto):
+    try:
+        latitud, longitud = round(float(lat), 6), round(float(lon), 6)
+    except (TypeError, ValueError) as exc:
+        raise EstacionInvalidaError(
+            f"{contexto}: coordenadas no decimales: {lat!r}, {lon!r}"
+        ) from exc
+    if not -90 <= latitud <= 90 or not -180 <= longitud <= 180:
+        raise EstacionInvalidaError(
+            f"{contexto}: coordenadas fuera de rango: {latitud!r}, {longitud!r}"
+        )
+    estacion["lat"], estacion["lon"] = latitud, longitud
+
+
+def recolectar_estaciones_andalucia(origen, *, capturado_en):
+    """Estaciones fijas de Andalucía desde el HTML oficial de Veiasa.
+
+    Fuente inventariada en ``docs/autopilot/fuentes.md`` (``FUENTE_URL_ANDALUCIA``).
+    La página publica cada estación en una ficha HTML y sus coordenadas en un
+    GeoJSON incrustado; el municipio se toma del nombre de la estación, que es
+    el único dato de localidad que ofrece la fuente.
+    """
+    capturado = _validar_capturado(capturado_en)
+    texto = _cargar_html(origen)
+    coordenadas = {}
+    for coincide in re.finditer(
+        r'"geometry":\{"coordinates":\[(-?[\d.]+),(-?[\d.]+)\],"type":"Point"\},'
+        r'"type":"Feature","properties":\{.*?"id":"(\d+)"',
+        texto,
+        re.DOTALL,
+    ):
+        coordenadas[coincide.group(3)] = (coincide.group(2), coincide.group(1))
+    inicios = list(re.finditer(
+        r'<div class="infomap-itv-element hidden accordion" id="itv(\d+)">', texto
+    ))
+    if not inicios:
+        raise EstacionInvalidaError("La página de Veiasa no contiene estaciones")
+    estaciones = []
+    for posicion, inicio in enumerate(inicios):
+        fin = inicios[posicion + 1].start() if posicion + 1 < len(inicios) else len(texto)
+        bloque = texto[inicio.start():fin]
+        codigo = inicio.group(1)
+        contexto = f"Estación {codigo} de Andalucía"
+        nombre_m = re.search(r'card-header[^>]*>.*?<button[^>]*>(.*?)</button>', bloque, re.DOTALL)
+        direccion_m = re.search(r"<strong>Dirección</strong>:\s*(.*?)<br", bloque, re.DOTALL)
+        cp_m = re.search(r"<strong>Código postal</strong>:\s*(\d{5})", bloque)
+        telefono_m = re.search(r"<strong>Teléfono</strong>:\s*(.*?)<br", bloque, re.DOTALL)
+        if not nombre_m or not direccion_m or not cp_m:
+            raise EstacionInvalidaError(f"{contexto}: ficha HTML incompleta")
+        nombre = _texto_plano(nombre_m.group(1))
+        direccion = _texto_plano(direccion_m.group(1)).strip(" .")
+        cp = cp_m.group(1)
+        provincia = _provincia_de_cp(cp, "Andalucía", contexto)
+        municipio = re.sub(r"^(?:Estaci[oó]n\s+ITV|ITV)\s+", "", nombre, flags=re.IGNORECASE)
+        estacion = _nueva_estacion(
+            f"es-an-{codigo}", nombre, "Veiasa", direccion, cp,
+            _titulo_es(municipio), provincia, "Andalucía",
+            _telefono_opcional(telefono_m.group(1) if telefono_m else ""),
+            FUENTE_URL_ANDALUCIA, capturado)
+        if codigo in coordenadas:
+            _fijar_coordenadas(estacion, *coordenadas[codigo], contexto)
+        estaciones.append(estacion)
+    return _validar_y_ordenar(estaciones)
+
+
+def recolectar_estaciones_canarias(origen, *, capturado_en):
+    """Estaciones de Canarias desde el JSON oficial de la Dirección General de
+    Industria del Gobierno de Canarias.
+
+    Fuente inventariada en ``docs/autopilot/fuentes.md`` (``FUENTE_URL_CANARIAS``).
+    Cada registro trae código, isla, municipio, provincia, dirección, CP,
+    teléfono, operador y web de cita; la fuente no publica coordenadas.
+    """
+    capturado = _validar_capturado(capturado_en)
+    try:
+        datos = json.loads(_cargar_html(origen))
+    except json.JSONDecodeError as exc:
+        raise EstacionInvalidaError(f"JSON de Canarias ilegible: {exc}") from exc
+    filas = datos.get("EstacionesFuncionamiento") if isinstance(datos, dict) else None
+    if not isinstance(filas, list) or not filas:
+        raise EstacionInvalidaError("El JSON de Canarias no trae estaciones")
+    estaciones = []
+    for idx, fila in enumerate(filas):
+        if not isinstance(fila, dict):
+            raise EstacionInvalidaError(f"Estación {idx} de Canarias no es un objeto JSON")
+        contexto = f"Estación {fila.get('CodigoITV') or idx} de Canarias"
+        codigo = _campo_texto(fila, "CodigoITV", "código", contexto)
+        cp = _campo_texto(fila, "CodigoPostal", "código postal", contexto)
+        provincia = _provincia_de_cp(cp, "Canarias", contexto)
+        provincia_fuente = _campo_texto(fila, "Provincia", "provincia", contexto)
+        if provincia_fuente != provincia:
+            raise EstacionInvalidaError(
+                f"{contexto}: provincia {provincia_fuente!r} no coincide con CP {cp!r}"
+            )
+        estacion = _nueva_estacion(
+            f"es-cn-{codigo}", _campo_texto(fila, "Nombre", "nombre", contexto),
+            _telefono_opcional(fila.get("Operador") if isinstance(fila.get("Operador"), str)
+                               else None),
+            _campo_texto(fila, "Direccion", "dirección", contexto), cp,
+            _campo_texto(fila, "Municipio", "municipio", contexto), provincia, "Canarias",
+            _telefono_opcional(fila.get("Telefono") if isinstance(fila.get("Telefono"), str)
+                               else None),
+            FUENTE_URL_CANARIAS, capturado)
+        web_cita = fila.get("WebCita")
+        if isinstance(web_cita, str) and web_cita.startswith("http"):
+            estacion["url_cita"] = web_cita
+        estaciones.append(estacion)
+    return _validar_y_ordenar(estaciones)
+
+
+def recolectar_estaciones_baleares(origen, *, capturado_en):
+    """Estaciones de Mallorca (Illes Balears) desde la ficha HTML oficial del
+    Consell de Mallorca.
+
+    Fuente inventariada en ``docs/autopilot/fuentes.md`` (``FUENTE_URL_BALEARES``).
+    La ficha publica nombre, dirección con CP y municipio, teléfono y
+    coordenadas en atributos ``data-latitude``/``data-longitude``.
+    """
+    capturado = _validar_capturado(capturado_en)
+    texto = _cargar_html(origen)
+    nombre_m = re.search(r'<h1 class="heading">(.*?)</h1>', texto, re.DOTALL)
+    direccion_m = re.search(r'<p itemprop="address">(.*?)</p>', texto, re.DOTALL)
+    if not nombre_m or not direccion_m:
+        raise EstacionInvalidaError("La ficha de Baleares no contiene nombre y dirección")
+    nombre = _texto_plano(nombre_m.group(1))
+    direccion_completa = _texto_plano(direccion_m.group(1))
+    sufijo = re.search(r",\s*(\d{5})\s+([^,]+?)(?:\.(?:\s|$)|$)", direccion_completa)
+    if not sufijo:
+        raise EstacionInvalidaError(f"Dirección de Baleares inesperada: {direccion_completa!r}")
+    cp, municipio = sufijo.group(1), sufijo.group(2).strip()
+    direccion = direccion_completa[:sufijo.start()].strip(" ,")
+    provincia = _provincia_de_cp(cp, "Illes Balears", nombre)
+    canonica = re.search(r'<link[^>]*rel="canonical"[^>]*>', texto, re.IGNORECASE)
+    if canonica is None:
+        canonica = re.search(r'<link[^>]*href="[^"]+"[^>]*rel="canonical"[^>]*>', texto, re.IGNORECASE)
+    slug = None
+    if canonica is not None:
+        href = re.search(r'href="([^"]+)"', canonica.group(0))
+        if href:
+            slug = href.group(1).rstrip("/").split("/")[-1]
+    if not slug or not _RE_SLUG.match(slug):
+        slug = _slug_comunidad(nombre)
+    telefono_m = re.search(r'<span itemprop="telephone">(.*?)(?:<|$)', texto, re.DOTALL)
+    estacion = _nueva_estacion(
+        f"es-ib-{slug}", nombre, "Consell de Mallorca", direccion, cp,
+        _titulo_es(municipio), provincia, "Illes Balears",
+        _telefono_opcional(telefono_m.group(1) if telefono_m else ""),
+        FUENTE_URL_BALEARES, capturado)
+    lat = re.search(r'data-latitude="(-?[\d.]+)"', texto)
+    lon = re.search(r'data-longitude="(-?[\d.]+)"', texto)
+    if lat and lon:
+        _fijar_coordenadas(estacion, lat.group(1), lon.group(1), nombre)
+    return _validar_y_ordenar([estacion])
+
+
+_MURCIA_CABECERAS = {
+    "codigo": "codigo", "cod": "codigo", "numero": "codigo",
+    "codigo estacion": "codigo", "n estacion": "codigo",
+    "estacion": "nombre", "nombre": "nombre", "denominacion": "nombre",
+    "nombre estacion": "nombre",
+    "direccion": "direccion", "domicilio": "direccion",
+    "codigo postal": "codigo_postal", "cp": "codigo_postal",
+    "municipio": "municipio", "localidad": "municipio",
+    "telefono": "telefono",
+}
+
+
+def _normalizar_cabecera(texto):
+    sin_tildes = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode("ascii")
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", sin_tildes.lower()).split())
+
+
+def recolectar_estaciones_murcia(origen, *, capturado_en):
+    """Estaciones de la Región de Murcia desde la tabla HTML oficial del listado
+    de estaciones ITV autorizadas de la CARM (MUI).
+
+    Fuente inventariada en ``docs/autopilot/fuentes.md`` (``FUENTE_URL_MURCIA``).
+    """
+    capturado = _validar_capturado(capturado_en)
+    texto = _cargar_html(origen)
+    filas = None
+    for tabla in re.findall(r"<table[^>]*>(.*?)</table>", texto, re.DOTALL | re.IGNORECASE):
+        candidatas = re.findall(r"<tr[^>]*>(.*?)</tr>", tabla, re.DOTALL | re.IGNORECASE)
+        if not candidatas:
+            continue
+        cabecera = [
+            _MURCIA_CABECERAS.get(_normalizar_cabecera(_texto_plano(celda)))
+            for celda in re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", candidatas[0], re.DOTALL | re.IGNORECASE)
+        ]
+        if "codigo" in cabecera and "nombre" in cabecera and "direccion" in cabecera:
+            filas = (cabecera, candidatas[1:])
+            break
+    if filas is None:
+        raise EstacionInvalidaError("El HTML de Murcia no contiene la tabla de estaciones")
+    cabecera, cuerpo = filas
+    estaciones = []
+    for idx, fila in enumerate(cuerpo):
+        celdas = [
+            _texto_plano(celda)
+            for celda in re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", fila, re.DOTALL | re.IGNORECASE)
+        ]
+        if not any(celdas):
+            continue
+        datos = {
+            campo: celdas[pos] if pos < len(celdas) else ""
+            for pos, campo in enumerate(cabecera) if campo is not None
+        }
+        contexto = f"Fila {idx} de Murcia"
+        for campo in ("codigo", "nombre", "direccion", "codigo_postal", "municipio"):
+            if not datos.get(campo):
+                raise EstacionInvalidaError(f"{contexto}: falta '{campo}'")
+        cp = datos["codigo_postal"].zfill(5)
+        provincia = _provincia_de_cp(cp, "Región de Murcia", contexto)
+        estacion = _nueva_estacion(
+            f"es-mc-{datos['codigo']}", datos["nombre"], None, datos["direccion"], cp,
+            datos["municipio"], provincia, "Región de Murcia",
+            _telefono_opcional(datos.get("telefono")), FUENTE_URL_MURCIA, capturado)
+        estaciones.append(estacion)
+    return _validar_y_ordenar(estaciones)
+
+
+def recolectar_estaciones_ceuta(origen, *, capturado_en):
+    """Estaciones de Ceuta desde las páginas HTML del operador Itevelesa.
+
+    Fuente inventariada en ``docs/autopilot/fuentes.md`` (``FUENTE_URL_CEUTA``).
+    Cada página publica un bloque JSON-LD ``LocalBusiness`` con nombre,
+    dirección, CP y teléfono; las coordenadas salen del mapa incrustado.
+    """
+    capturado = _validar_capturado(capturado_en)
+    texto = _cargar_html(origen)
+    nodos = []
+    for bloque in _RE_JSON_LD.findall(texto):
+        try:
+            datos = json.loads(bloque)
+        except json.JSONDecodeError as exc:
+            raise EstacionInvalidaError(f"JSON-LD de Ceuta ilegible: {exc}") from exc
+        for nodo in _nodos_json(datos):
+            tipos = nodo.get("@type")
+            tipos = [tipos] if isinstance(tipos, str) else tipos
+            if isinstance(tipos, list) and "LocalBusiness" in tipos:
+                nodos.append(nodo)
+    if not nodos:
+        raise EstacionInvalidaError("La página de Ceuta no contiene ningún LocalBusiness")
+    mapa = re.search(r"!2d(-?[\d.]+)!3d(-?[\d.]+)", texto)
+    estaciones = []
+    for nodo in nodos:
+        direccion = nodo.get("address")
+        if not isinstance(direccion, dict):
+            raise EstacionInvalidaError("Estación de Ceuta sin dirección JSON-LD")
+        contexto = f"Estación {nodo.get('name') or '?'} de Ceuta"
+        cp = _campo_texto(direccion, "postalCode", "código postal", contexto)
+        provincia = _provincia_de_cp(cp, "Ceuta", contexto)
+        url = nodo.get("url")
+        slug = url.rstrip("/").split("/")[-1] if isinstance(url, str) else ""
+        if not slug or not _RE_SLUG.match(slug):
+            slug = _slug_comunidad(_campo_texto(nodo, "name", "nombre", contexto))
+        telefono = nodo.get("telephone")
+        if not isinstance(telefono, str) or not telefono.strip():
+            telefono = direccion.get("telephone")
+        estacion = _nueva_estacion(
+            f"es-ce-{slug}", _campo_texto(nodo, "name", "nombre", contexto), "Itevelesa",
+            _campo_texto(direccion, "streetAddress", "dirección", contexto), cp,
+            _campo_texto(direccion, "addressLocality", "municipio", contexto),
+            provincia, "Ceuta",
+            _telefono_opcional(telefono if isinstance(telefono, str) else None),
+            FUENTE_URL_CEUTA, capturado)
+        if mapa:
+            _fijar_coordenadas(estacion, mapa.group(2), mapa.group(1), contexto)
+        estaciones.append(estacion)
+    return _validar_y_ordenar(estaciones)
+
+
+def recolectar_estaciones_melilla(origen, *, capturado_en):
+    """Estaciones de Melilla desde la página HTML oficial de Ivesur.
+
+    Fuente inventariada en ``docs/autopilot/fuentes.md`` (``FUENTE_URL_MELILLA``).
+    La página lista las dos estaciones con su número y dirección; el CP, el
+    municipio y el teléfono son los del pie de página oficial de Melilla.
+    """
+    capturado = _validar_capturado(capturado_en)
+    texto = _cargar_html(origen)
+    entradas = re.findall(
+        r"<h2[^>]*>\s*(ESTACI[ÓO]N DE ITV[^<]*)</h2>\s*<p[^>]*>(.*?)</p>",
+        texto,
+        re.DOTALL | re.IGNORECASE,
+    )
+    if not entradas:
+        raise EstacionInvalidaError("La página de Melilla no lista ninguna estación")
+    cp_m = re.search(r"(\d{5})\s*-\s*Melilla", texto)
+    if not cp_m:
+        raise EstacionInvalidaError("La página de Melilla no publica el código postal")
+    cp = cp_m.group(1)
+    provincia = _provincia_de_cp(cp, "Melilla", "Melilla")
+    telefono_m = re.search(r"\+34\s*(\d[\d\s]{7,}\d)", texto)
+    telefono = _telefono_opcional(telefono_m.group(1) if telefono_m else "")
+    estaciones = []
+    for titulo, direccion_html in entradas:
+        nombre = _texto_plano(titulo)
+        numero = re.search(r"(\d+)\s*$", nombre)
+        if not numero:
+            raise EstacionInvalidaError(f"Estación de Melilla sin número: {nombre!r}")
+        direccion = _texto_plano(direccion_html)
+        estaciones.append(_nueva_estacion(
+            f"es-ml-{numero.group(1)}", nombre, "Ivesur", direccion, cp, "Melilla",
+            provincia, "Melilla", telefono, FUENTE_URL_MELILLA, capturado))
+    return _validar_y_ordenar(estaciones)
+
+
 # ---------------------------------------------------------------------------
 # Cobertura, manifiesto de fuentes y dataset publicado
 # ---------------------------------------------------------------------------
