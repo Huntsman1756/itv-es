@@ -76,6 +76,21 @@ Notas de extracción:
   por «ITV», «inspección técnica de vehículos» y «estaciones ITV», y conservar
   la URL canónica del dataset, no la del agregador.
 
+### 1.2 Fuentes oficiales para las comunidades sin cobertura (parte 1 de #88)
+
+Entradas nuevas para las seis comunidades sin listado reutilizable en su portal
+de datos abiertos. Cada cargador de `src/itv_es/data/estaciones.py` lee una de
+estas fuentes y sus fixtures se graban en el formato real indicado, sin red.
+
+| Comunidad | Fuente oficial | URL | Formato | Fecha de consulta | Condiciones de uso |
+| --- | --- | --- | --- | --- | --- |
+| Andalucía | Veiasa (Junta de Andalucía): estaciones fijas | https://www.veiasa.es/itv/estaciones-itv/estaciones-fijas | HTML con GeoJSON incrustado | 2027-01-01 | Página oficial de la empresa pública; sin licencia de reutilización declarada |
+| Canarias | Gobierno de Canarias, D.G. de Industria: estaciones ITV | https://www.gobiernodecanarias.org/industria/temas/itv/Estaciones_ITV/itv_canarias.json | JSON | 2027-01-01 | Portal oficial del Gobierno de Canarias |
+| Illes Balears | Consell de Mallorca: Servei d'ITV, fichas de estación | https://www.conselldemallorca.es/itv | HTML | 2027-01-01 | Página oficial del Consell de Mallorca |
+| Región de Murcia | Región de Murcia (MUI): listado de estaciones ITV autorizadas | https://mui.carm.es/web/mui/listado-de-estaciones-itv-autorizadas | HTML | 2027-01-01 | Página oficial de la CARM |
+| Ceuta | Itevelesa (operador de las estaciones ITV de Ceuta) | https://www.itevelesa.com/es/nuestras-estaciones/itv-ceuta | HTML con JSON-LD | 2027-01-01 | Operador oficial de las estaciones de Ceuta |
+| Melilla | Ivesur (operador de las estaciones ITV de Melilla) | https://melilla.ivesur.es/?page_id=247 | HTML | 2027-01-01 | Operador oficial de las estaciones de Melilla |
+
 ## 2. Tarifas oficiales
 
 Régimen general: las tarifas de inspección se fijan por cada comunidad
