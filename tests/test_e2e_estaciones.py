@@ -130,6 +130,54 @@ def test_datos_validar_falla_con_dataset_invalido(tmp_path, capsys):
     assert "campos" in capsys.readouterr().err
 
 
+COMUNIDADES_PARTE_4 = (
+    ("Andalucía", "Antequera", "29200"),
+    ("Canarias", "Antigua", "35630"),
+    ("Illes Balears", "Inca", "07300"),
+    ("Región de Murcia", "Lorquí", "30564"),
+    ("Ceuta", "Ceuta", "51003"),
+    ("Melilla", "Melilla", "52006"),
+)
+
+
+def test_e2e_busqueda_cli_y_pagina_estaciones_de_las_comunidades_nuevas(capsys):
+    import http.client
+    import threading
+    from urllib.parse import urlencode
+
+    from itv_es.web.server import ServidorWeb
+
+    # Camino CLI: municipio y código postal devuelven estaciones de la comunidad.
+    for comunidad, municipio, codigo_postal in COMUNIDADES_PARTE_4:
+        for consulta in (["--municipio", municipio], ["--cp", codigo_postal]):
+            assert main(["estaciones", *consulta, "--limit", "50"]) == 0
+            datos = json.loads(capsys.readouterr().out)
+            assert datos["total"] > 0, comunidad
+            assert any(e["comunidad_autonoma"] == comunidad for e in datos["estaciones"])
+
+    # Camino web: la página de estaciones filtra por comunidad autónoma.
+    httpd = ServidorWeb("127.0.0.1", 0)
+    hilo = threading.Thread(target=httpd.serve_forever, daemon=True)
+    hilo.start()
+    try:
+        puerto = httpd.server_address[1]
+        conexion = http.client.HTTPConnection("127.0.0.1", puerto, timeout=5)
+        try:
+            conexion.request("GET", "/estaciones?" + urlencode({"ccaa": "Canarias"}))
+            respuesta = conexion.getresponse()
+            html = respuesta.read().decode("utf-8")
+            assert respuesta.status == 200
+            assert "Canarias" in html
+            assert "Fuerteventura" in html and "El Hierro" in html
+            assert "Antequera" not in html
+        finally:
+            conexion.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        hilo.join(timeout=5)
+
+
 def test_regenerar_geocodifica_estaciones_sin_coordenadas(tmp_path, monkeypatch, capsys):
     from itv_es.core import busqueda
 
