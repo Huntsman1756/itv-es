@@ -1520,6 +1520,12 @@ def validar_dataset(estaciones, cobertura):
         raise EstacionInvalidaError("Identificador duplicado en el dataset")
     if ids != sorted(ids):
         raise EstacionInvalidaError("El dataset no está ordenado por id")
+    # Esquema congelado: la instantánea v0.1.0 manda sobre la declaración viva.
+    from itv_es.data.esquema import validar_registros  # import local: evita el ciclo
+
+    congelado = validar_registros(estaciones, "estaciones")
+    if congelado:
+        raise EstacionInvalidaError("Esquema congelado: " + "; ".join(congelado))
     if not isinstance(cobertura, list) or not cobertura:
         raise EstacionInvalidaError("La cobertura debe ser una lista JSON no vacía")
     ids_cobertura = [entrada.get("id") for entrada in cobertura]

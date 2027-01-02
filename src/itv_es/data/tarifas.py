@@ -301,6 +301,10 @@ def validar_tarifas(datos: Any) -> list[str]:
             if entrada["id"] in vistos:
                 errores.append(f"tarifas[{idx}]: identificador duplicado {entrada['id']!r}")
             vistos.add(entrada["id"])
+    # Esquema congelado: la instantánea v0.1.0 manda sobre la declaración viva.
+    from itv_es.data.esquema import validar_registros  # import local: evita el ciclo
+
+    errores.extend(validar_registros(entradas, "tarifas"))
     return errores
 
 
