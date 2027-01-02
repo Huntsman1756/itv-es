@@ -125,3 +125,63 @@ def test_datos_validar_falla_con_dataset_invalido(tmp_path, capsys):
     (tmp_path / "cobertura.json").write_text("[]", encoding="utf-8")
     assert main(["datos", "validar", "--datos", str(tmp_path)]) == 2
     assert "campos" in capsys.readouterr().err
+
+
+def test_regenerar_geocodifica_estaciones_sin_coordenadas(tmp_path, monkeypatch, capsys):
+    from itv_es.core import busqueda
+
+    cuerpo = (
+        Path(__file__).parent / "fixtures" / "geocodificacion" / "carto_ciudad_rio_jarama.json"
+    ).read_text(encoding="utf-8")
+    peticiones = []
+
+    def descargar(url):
+        peticiones.append(url)
+        return cuerpo
+
+    monkeypatch.setattr("itv_es.data.geocodificacion._descargar_http", descargar)
+    codigo = main(
+        [
+            "datos",
+            "regenerar",
+            "--fuente",
+            str(MANIFIESTO),
+            "--salida",
+            str(tmp_path),
+            "--geocodificar",
+        ]
+    )
+    assert codigo == 0
+    resumen = json.loads(capsys.readouterr().out)
+    assert resumen["geocodificacion"]["geocodificadas"] == ["es-cm-4501"]
+    assert resumen["geocodificacion"]["fuente"] == "CartoCiudad"
+    # El fixture tiene 39 estaciones sin coordenadas: por las demás no se pregunta.
+    assert len(peticiones) == 39
+    sin_resolver = resumen["geocodificacion"]["sin_resolver"]
+    assert sin_resolver and "es-cm-4501" not in sin_resolver
+    assert all("CartoCiudad" in motivo for motivo in sin_resolver.values())
+
+    registros = {
+        registro["id"]: registro
+        for registro in json.loads((tmp_path / "estaciones.json").read_text(encoding="utf-8"))
+    }
+    geocodificada = registros["es-cm-4501"]
+    assert (geocodificada["lat"], geocodificada["lon"]) == (39.874002, -3.946452)
+    assert geocodificada["geocodificado_fuente"] == "CartoCiudad"
+    assert geocodificada["geocodificado_url"] == "https://www.cartociudad.es/geocoder/api/geocoder"
+    assert geocodificada["fuente_url"].startswith("https://datosabiertos.castillalamancha.es/")
+    # Las que ya tenían coordenadas no se tocan; las no resueltas quedan a null.
+    assert "geocodificado_fuente" not in registros["es-ct-b16"]
+    sin_coordenadas = registros[next(iter(sin_resolver))]
+    assert sin_coordenadas["lat"] is None and sin_coordenadas["lon"] is None
+    assert "geocodificado_fuente" not in sin_coordenadas
+
+    # La búsqueda por cercanía sobre el dataset publicado ya la encuentra.
+    monkeypatch.setattr(busqueda, "RUTA_ESTACIONES", tmp_path / "estaciones.json")
+    busqueda._estaciones.cache_clear()
+    try:
+        cercanas = busqueda.buscar_cercanas(39.874002, -3.946452, limite=5)
+    finally:
+        busqueda._estaciones.cache_clear()
+    assert cercanas[0]["id"] == "es-cm-4501"
+    assert cercanas[0]["distancia_km"] == 0.0

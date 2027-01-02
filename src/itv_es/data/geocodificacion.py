@@ -111,3 +111,44 @@ def geocodificar_estacion(
     if not (-90 <= lat <= 90 and -180 <= lon <= 180) or (lat == 0 and lon == 0):
         return _resultado(estacion, motivo="CartoCiudad devolvió coordenadas inválidas")
     return _resultado(estacion, lat=lat, lon=lon)
+
+
+def geocodificar_estaciones(
+    estaciones: list[dict[str, Any]],
+    *,
+    descargar: Callable[[str], str] | None = None,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Geocodifica con CartoCiudad solo las estaciones sin coordenadas.
+
+    Las que ya tienen ``lat``/``lon`` quedan intactas (ni se consultan ni se
+    copian). En las geocodificadas se añaden ``geocodificado_fuente`` y
+    ``geocodificado_url`` al final del registro, sin tocar su ``fuente_url``
+    original. Las que no se resuelven quedan con ``lat``/``lon`` a ``None`` y su
+    motivo en el resumen devuelto.
+    """
+    if descargar is None:
+        descargar = _descargar_http
+    nuevas: list[dict[str, Any]] = []
+    geocodificadas: list[str] = []
+    sin_resolver: dict[str, str] = {}
+    for estacion in estaciones:
+        if estacion.get("lat") is not None and estacion.get("lon") is not None:
+            nuevas.append(estacion)
+            continue
+        resultado = geocodificar_estacion(estacion, descargar=descargar)
+        nueva = dict(estacion)
+        if resultado["lat"] is not None and resultado["lon"] is not None:
+            nueva["lat"] = resultado["lat"]
+            nueva["lon"] = resultado["lon"]
+            nueva["geocodificado_fuente"] = resultado["geocodificado_fuente"]
+            nueva["geocodificado_url"] = resultado["fuente_url"]
+            geocodificadas.append(estacion["id"])
+        else:
+            sin_resolver[estacion["id"]] = resultado["motivo"]
+        nuevas.append(nueva)
+    resumen = {
+        "fuente": FUENTE_GEOCODIFICADOR,
+        "geocodificadas": geocodificadas,
+        "sin_resolver": sin_resolver,
+    }
+    return nuevas, resumen

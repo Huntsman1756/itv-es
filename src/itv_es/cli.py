@@ -33,6 +33,7 @@ from itv_es.data.frescura import (
     FrescuraInvalidaError,
     cargar_frescura,
 )
+from itv_es.data.geocodificacion import geocodificar_estaciones
 from itv_es.data.tarifas import TarifaInvalidaError, cargar_tarifas
 
 
@@ -308,9 +309,12 @@ def _cmd_datos(args: argparse.Namespace) -> int:
         if args.accion == "regenerar":
             destino = Path(args.salida) if args.salida else directorio
             estaciones = recolectar_desde_manifiesto(args.fuente)
+            resumen = {"ok": True, "registros": len(estaciones), "salida": str(destino)}
+            if getattr(args, "geocodificar", False):
+                estaciones, geocodificacion = geocodificar_estaciones(estaciones)
+                resumen["geocodificacion"] = geocodificacion
             cobertura = construir_cobertura(estaciones)
             validar_dataset(estaciones, cobertura)
-            resumen = {"ok": True, "registros": len(estaciones), "salida": str(destino)}
             if getattr(args, "verificar_citas", False):
                 cache = (
                     Path(args.cache) if args.cache else destino / ".cache_cita_previa.json"
@@ -610,6 +614,11 @@ def build_parser() -> argparse.ArgumentParser:
     regenerar = acciones.add_parser("regenerar", help="Reconstruye el dataset desde sus fuentes.")
     regenerar.add_argument("--fuente", required=True, help="Manifiesto JSON con las fuentes.")
     regenerar.add_argument("--salida", default=None, help="Directorio donde escribir el dataset.")
+    regenerar.add_argument(
+        "--geocodificar",
+        action="store_true",
+        help="Rellena con CartoCiudad las coordenadas nulas y anota su procedencia.",
+    )
     regenerar.add_argument(
         "--verificar-citas",
         action="store_true",

@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from itv_es.data.geocodificacion import geocodificar_estacion
+from itv_es.data.geocodificacion import geocodificar_estacion, geocodificar_estaciones
 
 FIXTURES = Path(__file__).parent / "fixtures" / "geocodificacion"
 FUENTE_ORIGINAL = (
@@ -92,3 +92,42 @@ def test_descarta_candidato_de_otra_provincia():
 
     assert resultado["lat"] is None and resultado["lon"] is None
     assert "municipio y provincia" in resultado["motivo"]
+
+
+def test_geocodificar_estaciones_solo_toca_las_sin_coordenadas():
+    sin_coordenadas = _estacion()
+    con_coordenadas = {**_estacion(), "id": "es-cm-4502", "lat": 39.5, "lon": -3.5}
+    descargar, peticiones = _descarga_grabada()
+
+    estaciones, resumen = geocodificar_estaciones(
+        [sin_coordenadas, con_coordenadas], descargar=descargar
+    )
+
+    assert len(peticiones) == 1
+    assert resumen["geocodificadas"] == ["es-cm-4501"]
+    assert resumen["sin_resolver"] == {}
+    assert resumen["fuente"] == "CartoCiudad"
+    assert estaciones[1] is con_coordenadas
+    geocodificada = estaciones[0]
+    assert (geocodificada["lat"], geocodificada["lon"]) == (39.874002, -3.946452)
+    assert geocodificada["geocodificado_fuente"] == "CartoCiudad"
+    assert geocodificada["geocodificado_url"] == (
+        "https://www.cartociudad.es/geocoder/api/geocoder"
+    )
+    assert geocodificada["fuente_url"] == FUENTE_ORIGINAL
+    assert list(geocodificada)[: len(sin_coordenadas)] == list(sin_coordenadas)
+    assert sin_coordenadas["lat"] is None and sin_coordenadas["lon"] is None
+
+
+def test_geocodificar_estaciones_documenta_las_que_no_resuelven():
+    estaciones, resumen = geocodificar_estaciones(
+        [_estacion()], descargar=lambda url: "[]"
+    )
+
+    assert resumen["geocodificadas"] == []
+    assert resumen["sin_resolver"] == {
+        "es-cm-4501": "CartoCiudad no encontró la dirección"
+    }
+    assert estaciones[0]["lat"] is None and estaciones[0]["lon"] is None
+    assert estaciones[0]["fuente_url"] == FUENTE_ORIGINAL
+    assert "geocodificado_fuente" not in estaciones[0]
