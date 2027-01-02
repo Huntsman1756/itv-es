@@ -95,6 +95,31 @@ def test_cuando_toca_matriculacion_conocida():
     assert _es_url(resultado["fuente_url"])
 
 
+def test_cuando_toca_remolque_devuelve_fecha_valida():
+    resultado = itv_cuando_toca("remolque", "2020-01-10")
+
+    assert resultado["tipo_vehiculo"] == "remolque"
+    assert resultado["estado"] == "proxima_cita"
+    assert resultado["tramo"] == "anual_hasta_10"
+    fecha = date.fromisoformat(resultado["fecha_proxima"])
+    assert fecha > date(2020, 1, 10)
+    assert resultado["referencia_normativa"].startswith("RD 920/2017, art. 6.1")
+    assert _es_url(resultado["fuente_url"])
+
+
+def test_cuando_toca_turismo_y_moto_conservan_su_salida():
+    turismo = itv_cuando_toca("turismo", "2020-05-10")
+    moto = itv_cuando_toca("moto", "2018-03-01")
+
+    assert turismo["tipo_vehiculo"] == "turismo"
+    assert turismo["tramo"] == "bienal_4_10"
+    assert moto["tipo_vehiculo"] == "motocicleta"
+    assert moto["tramo"] == "bienal_mas_4"
+    for datos in (turismo, moto):
+        assert datos["referencia_normativa"].startswith("RD 920/2017, art. 6.1")
+        assert _es_url(datos["fuente_url"])
+
+
 def test_cuando_toca_con_ultima_itv_vencida():
     resultado = itv_cuando_toca("turismo", "2000-01-01", "2020-01-01")
 

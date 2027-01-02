@@ -12,3 +12,4 @@
 - 2027-01-01 (#70): Cuando una respuesta web incluye metadatos derivados (p. ej. fuente_url común), calcúlalos sobre exactamente la misma lista que se serializa, no sobre otra variable
 - 2027-01-02 (#64): Cuando cambies el contrato de salida de una función (nuevos campos o campos renombrados), actualiza a la vez todos los consumidores (CLI, MCP, web y tests) y ejecuta un caso real end-to-end antes de informar éxito
 - 2027-01-02 (#77): Al reescribir JS embebido en PAGINA_HTML, no substituyas ni vacíes contenedores existentes del DOM que ya renderizan contenido en servidor; añade solo al contenedor de resultados propio
+- 2027-01-02 (#84): Cuando añadas valores nuevos a un enum o dict del dominio (p. ej. TRAMOS), sincroniza a la vez help de CLI, docstrings MCP y README/SKILL/llms.txt usando exactamente las claves literales aceptadas, y añade un test que ejercite cada valor documentado

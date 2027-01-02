@@ -145,6 +145,10 @@ a { color: var(--accent); }
           <option value="turismo">Turismo</option>
           <option value="motocicleta">Motocicleta</option>
           <option value="furgoneta">Furgoneta</option>
+          <option value="caravana">Caravana</option>
+          <option value="remolque">Remolque</option>
+          <option value="agricola">Agrícola</option>
+          <option value="alquiler">Alquiler</option>
         </select>
       </label>
       <label for="fecha-ultima">Última ITV (opcional)

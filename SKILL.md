@@ -62,7 +62,8 @@ Herramientas MCP (solo lectura):
 - `itv_estado_datos()`
 
 Tipos de vehículo para `cuando`/MCP: `turismo`, `motocicleta` (o `moto`), `ciclomotor`,
-`furgoneta`. Para tarifas y `comparar`: `turismo_gasolina`, `turismo_diesel`,
+`furgoneta`, `caravana`, `remolque`, `agricola`, `alquiler`. Para tarifas y `comparar`:
+`turismo_gasolina`, `turismo_diesel`,
 `turismo_electrico`, `moto`, `ciclomotor`, `furgoneta`.
 
 ## Notas para el agente

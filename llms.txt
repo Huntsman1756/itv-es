@@ -40,7 +40,8 @@ Todas las órdenes imprimen JSON por defecto; `--table` cambia la salida a tabla
 | `itv datos` | `validar [--datos dir]` / `regenerar --fuente manifiesto.json` | mantenimiento del dataset |
 
 Tipos de vehículo: para `cuando`, `turismo`, `motocicleta` (`moto`), `ciclomotor`,
-`furgoneta`; para tarifas y `comparar`, `turismo_gasolina`, `turismo_diesel`,
+`furgoneta`, `caravana`, `remolque`, `agricola`, `alquiler`; para tarifas y `comparar`,
+`turismo_gasolina`, `turismo_diesel`,
 `turismo_electrico`, `moto`, `ciclomotor`, `furgoneta`.
 
 Ejemplos:

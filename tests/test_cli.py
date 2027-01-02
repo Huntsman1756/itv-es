@@ -77,6 +77,30 @@ def test_cuando_acepta_alias_de_tipo_moto(capsys):
     assert datos["tipo_vehiculo"] == "motocicleta"
 
 
+@pytest.mark.parametrize(
+    ("tipo", "matriculacion"),
+    [
+        ("caravana", "2019-04-10"),
+        ("remolque", "2019-04-10"),
+        ("agricola", "2010-04-10"),
+        ("alquiler", "2019-04-10"),
+    ],
+)
+def test_cuando_tipos_nuevos_json_y_table(capsys, tipo, matriculacion):
+    datos = _json(capsys, ["cuando", "--tipo", tipo, "--matriculacion", matriculacion])
+    assert datos["tipo_vehiculo"] == tipo
+    assert date.fromisoformat(datos["fecha_proxima"])
+    assert datos["referencia_normativa"].startswith("RD 920/2017, art. 6.1")
+
+    codigo = main(
+        ["cuando", "--tipo", tipo, "--matriculacion", matriculacion, "--table"]
+    )
+    salida = capsys.readouterr().out
+    assert codigo == 0
+    assert "fecha_proxima" in salida
+    assert tipo in salida
+
+
 def test_cuando_tipo_desconocido_es_error_con_sugerencia(capsys):
     codigo, err = _error(capsys, ["cuando", "--tipo", "cohete", "--matriculacion", "2020-05-10"])
     assert codigo == 1
