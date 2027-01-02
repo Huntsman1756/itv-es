@@ -1,0 +1,4 @@
+[
+{"id":"es-test-con","nombre":"Estación con cita","operador":"Operador","direccion":"Calle 1","codigo_postal":"46001","municipio":"Valencia","provincia":"Valencia","comunidad_autonoma":"Comunitat Valenciana","lat":null,"lon":null,"telefono":"960000001","url_cita":"https://itv.example/cita-previa","fuente_url":"https://itv.example/fuente","capturado_en":"2027-01-01"},
+{"id":"es-test-sin","nombre":"Estación sin cita","operador":"Operador","direccion":"Calle 2","codigo_postal":"46002","municipio":"Valencia","provincia":"Valencia","comunidad_autonoma":"Comunitat Valenciana","lat":null,"lon":null,"telefono":"960000002","url_cita":"https://itv.example/cita-previa/roto","fuente_url":"https://itv.example/fuente","capturado_en":"2027-01-01"}
+]

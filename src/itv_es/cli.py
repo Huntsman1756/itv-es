@@ -12,6 +12,11 @@ from pathlib import Path
 from typing import Any
 
 from itv_es import __version__
+from itv_es.core.cita_previa import (
+    CACHE_DIAS_POR_DEFECTO,
+    ESPERA_POR_DEFECTO,
+    VerificadorCitaPrevia,
+)
 from itv_es.core.segunda_inspeccion import RESULTADOS
 from itv_es.data.estaciones import (
     DIRECTORIO_DATOS,
@@ -19,6 +24,7 @@ from itv_es.data.estaciones import (
     construir_cobertura,
     escribir_dataset,
     recolectar_desde_manifiesto,
+    serializar_dataset,
     validar_dataset,
     validar_ficheros,
 )
@@ -259,6 +265,43 @@ def _cmd_web(args: argparse.Namespace) -> int:
     return 0
 
 
+def _actualizar_urls_cita(
+    estaciones: list[dict[str, Any]],
+    *,
+    cache_path: Path,
+    espera: float = ESPERA_POR_DEFECTO,
+    cache_dias: float = CACHE_DIAS_POR_DEFECTO,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    verificador = VerificadorCitaPrevia(
+        cache_path=cache_path, espera=espera, cache_dias=cache_dias
+    )
+    resultados = {r.id: r for r in verificador.verificar_estaciones(estaciones)}
+    actualizadas: list[str] = []
+    errores: list[str] = []
+    nuevas: list[dict[str, Any]] = []
+    for estacion in estaciones:
+        resultado = resultados.get(estacion.get("id"))
+        nueva = dict(estacion)
+        if resultado is not None:
+            if resultado.estado == "error" and estacion.get("url_cita"):
+                errores.append(estacion["id"])
+            if (
+                resultado.estado == "sin_cita"
+                and resultado.url is not None
+                and nueva.get("url_cita")
+            ):
+                nueva["url_cita"] = None
+                actualizadas.append(estacion["id"])
+        nuevas.append(nueva)
+    resumen = {
+        "ok": True,
+        "verificadas": len(estaciones),
+        "actualizadas": actualizadas,
+        "errores": errores,
+    }
+    return nuevas, resumen
+
+
 def _cmd_datos(args: argparse.Namespace) -> int:
     directorio = Path(getattr(args, "datos", None) or DIRECTORIO_DATOS)
     try:
@@ -267,14 +310,31 @@ def _cmd_datos(args: argparse.Namespace) -> int:
             estaciones = recolectar_desde_manifiesto(args.fuente)
             cobertura = construir_cobertura(estaciones)
             validar_dataset(estaciones, cobertura)
-            escribir_dataset(destino, estaciones, cobertura)
             resumen = {"ok": True, "registros": len(estaciones), "salida": str(destino)}
+            if getattr(args, "verificar_citas", False):
+                cache = (
+                    Path(args.cache) if args.cache else destino / ".cache_cita_previa.json"
+                )
+                estaciones, citas = _actualizar_urls_cita(
+                    estaciones, cache_path=cache, espera=args.espera
+                )
+                resumen["citas"] = citas
+            escribir_dataset(destino, estaciones, cobertura)
         elif args.accion == "validar":
             resumen = validar_ficheros(directorio)
+        elif args.accion == "verificar-citas":
+            ruta = directorio / "estaciones.json"
+            estaciones = json.loads(ruta.read_text(encoding="utf-8"))
+            cache = Path(args.cache) if args.cache else directorio / ".cache_cita_previa.json"
+            estaciones, resumen = _actualizar_urls_cita(
+                estaciones, cache_path=cache, espera=args.espera
+            )
+            ruta.write_text(serializar_dataset(estaciones), encoding="utf-8")
+            resumen["datos"] = str(directorio)
         else:
-            print("Uso: itv datos {validar,regenerar}", file=sys.stderr)
+            print("Uso: itv datos {validar,regenerar,verificar-citas}", file=sys.stderr)
             return 1
-    except EstacionInvalidaError as exc:
+    except (EstacionInvalidaError, OSError, json.JSONDecodeError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
     print(json.dumps(resumen, ensure_ascii=False, indent=2))
@@ -311,6 +371,16 @@ def _limite(valor: str) -> int:
     if limite < 1:
         raise argparse.ArgumentTypeError("el límite debe ser un entero >= 1")
     return limite
+
+
+def _espera(valor: str) -> float:
+    try:
+        numero = float(valor)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("debe ser un número >= 0") from exc
+    if numero < 0:
+        raise argparse.ArgumentTypeError("debe ser un número >= 0")
+    return numero
 
 
 def _puerto(valor: str) -> int:
@@ -540,6 +610,32 @@ def build_parser() -> argparse.ArgumentParser:
     regenerar = acciones.add_parser("regenerar", help="Reconstruye el dataset desde sus fuentes.")
     regenerar.add_argument("--fuente", required=True, help="Manifiesto JSON con las fuentes.")
     regenerar.add_argument("--salida", default=None, help="Directorio donde escribir el dataset.")
+    regenerar.add_argument(
+        "--verificar-citas",
+        action="store_true",
+        help="Verifica los url_cita y los deja en null si la fuente no ofrece cita previa.",
+    )
+    regenerar.add_argument("--cache", default=None, help="Ruta de la caché de verificación.")
+    regenerar.add_argument(
+        "--espera",
+        type=_espera,
+        default=ESPERA_POR_DEFECTO,
+        help=f"Segundos entre peticiones al mismo dominio (por defecto {ESPERA_POR_DEFECTO}).",
+    )
+    verificar_citas = acciones.add_parser(
+        "verificar-citas",
+        help="Verifica los url_cita del dataset y los deja en null si no hay cita previa.",
+    )
+    verificar_citas.add_argument(
+        "--datos", default=None, help="Directorio del dataset a actualizar."
+    )
+    verificar_citas.add_argument("--cache", default=None, help="Ruta de la caché de verificación.")
+    verificar_citas.add_argument(
+        "--espera",
+        type=_espera,
+        default=ESPERA_POR_DEFECTO,
+        help=f"Segundos entre peticiones al mismo dominio (por defecto {ESPERA_POR_DEFECTO}).",
+    )
     return parser
 
 

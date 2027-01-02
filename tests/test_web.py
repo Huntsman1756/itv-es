@@ -66,7 +66,13 @@ def test_estaciones_devuelve_200_json(servidor):
     assert tipo == "application/json; charset=utf-8"
     assert datos["total"] == len(datos["estaciones"]) > 0
     for estacion in datos["estaciones"]:
-        assert estacion["enlace_cita"].startswith("https://")
+        assert estacion["enlace_cita"] is None
+    query = urlencode({"provincia": "A Coruña"})
+    estado, _tipo, datos = _get_json(servidor, f"/api/estaciones?{query}")
+    assert estado == 200
+    assert any(
+        (e["enlace_cita"] or "").startswith("https://") for e in datos["estaciones"]
+    )
 
 
 def test_estaciones_comunidad_excluida_devuelve_no_incluida_con_motivo(servidor):
@@ -226,3 +232,13 @@ def test_cli_web_sirve_html_y_api_estado():
     assert estado_api == 200
     assert tipo_api == "application/json; charset=utf-8"
     assert datos["ok"] is True
+
+
+def test_estaciones_html_conserva_telefono_y_marcado_sin_cita(servidor):
+    estado, tipo, cuerpo = _get(servidor, "/estaciones")
+    assert estado == 200 and tipo == "text/html; charset=utf-8"
+    html = cuerpo.decode("utf-8")
+    assert "Teléfono" in html
+    assert 'querySelector("#bloque-listado-estaciones' not in html
+    assert '<span class="sin-cita">Sin cita previa directa</span>' in html
+    assert html.count("Sin cita previa directa") >= 2

@@ -11,3 +11,4 @@
 - 2027-01-01 (#69): Al documentar licencias en cobertura.json, describe las condiciones reales de la fuente citada sin atribuir licencias (p. ej. CC BY del portal) que no amparan los registros publicados
 - 2027-01-01 (#70): Cuando una respuesta web incluye metadatos derivados (p. ej. fuente_url común), calcúlalos sobre exactamente la misma lista que se serializa, no sobre otra variable
 - 2027-01-02 (#64): Cuando cambies el contrato de salida de una función (nuevos campos o campos renombrados), actualiza a la vez todos los consumidores (CLI, MCP, web y tests) y ejecuta un caso real end-to-end antes de informar éxito
+- 2027-01-02 (#77): Al reescribir JS embebido en PAGINA_HTML, no substituyas ni vacíes contenedores existentes del DOM que ya renderizan contenido en servidor; añade solo al contenedor de resultados propio
