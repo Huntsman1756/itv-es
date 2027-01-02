@@ -64,7 +64,8 @@ def itv_cuando_toca(
     """Calcula cuándo toca la próxima ITV de un vehículo según el RD 920/2017.
 
     Args:
-        tipo_vehiculo: turismo, motocicleta (o moto), ciclomotor o furgoneta.
+        tipo_vehiculo: turismo, motocicleta (o moto), ciclomotor, furgoneta,
+            caravana, remolque, agricola o alquiler.
         fecha_matriculacion: primera matriculación en formato AAAA-MM-DD.
         fecha_ultima_itv: fecha de la última ITV en formato AAAA-MM-DD, si la hay.
     """
@@ -83,6 +84,7 @@ def itv_cuando_toca(
         "estado": resultado.estado,
         "tramo": resultado.tramo,
         "meses_cumplidos": resultado.meses_cumplidos,
+        "referencia_normativa": resultado.referencia_normativa,
         "fuente_url": FUENTE_URL_CADUCIDAD,
     }
 

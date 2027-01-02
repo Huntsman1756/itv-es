@@ -481,7 +481,8 @@ def build_parser() -> argparse.ArgumentParser:
     cuando.add_argument(
         "--tipo",
         default="turismo",
-        help="turismo, motocicleta (o moto), ciclomotor o furgoneta (por defecto turismo).",
+        help="turismo, motocicleta (o moto), ciclomotor, furgoneta, caravana, "
+        "remolque, agricola o alquiler (por defecto turismo).",
     )
     cuando.add_argument(
         "--matriculacion",

@@ -72,6 +72,7 @@ def _cuando(query: dict[str, list[str]]) -> dict[str, Any]:
         "estado": resultado.estado,
         "tramo": resultado.tramo,
         "meses_cumplidos": resultado.meses_cumplidos,
+        "referencia_normativa": resultado.referencia_normativa,
         "fuente_url": FUENTE_URL_CADUCIDAD,
     }
 

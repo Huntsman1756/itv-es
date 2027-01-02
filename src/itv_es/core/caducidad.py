@@ -8,6 +8,16 @@ Frecuencias del artículo 6.1 del RD 920/2017 consolidado
 - Turismo particular (M1): hasta 4 años exento; de 4 a 10, cada 2 años; más de 10, cada año.
 - Vehículo ligero de carga / furgoneta (N1 hasta 3,5 t): hasta 2 años exenta;
   de 2 a 6, cada 2 años; de 6 a 10, cada año; más de 10, cada 6 meses.
+- Caravana (O2 caravanas remolcadas): hasta 6 años exenta; después cada 2 años.
+- Remolque y semirremolque (O2 no caravana, O3 y O4): hasta 10 años, cada año;
+  más de 10, cada 6 meses (sin exención inicial).
+- Vehículo agrícola (T: resto de tractores de ruedas agrícolas o forestales,
+  máquinas automotrices, remolques especiales y tractocarros): hasta 8 años
+  exento; de 8 a 16, cada 2 años; más de 16, cada año.
+- Vehículo de alquiler (M1): el RD 920/2017 no fija un régimen especial de
+  alquiler, así que se aplica la tabla del turismo (4, 2 y 1 año).
+
+Cada tramo lleva en ``referencia`` la referencia normativa concreta.
 
 ``tramo`` es el tramo normativo aplicado (``exento_hasta_4``, ``bienal_4_10``,
 ``anual_mas_10``, ``semestral_mas_10``...), ``estado`` es ``exento``,
@@ -41,6 +51,7 @@ class Tramo:
     nombre: str
     edad_inicio_meses: int
     intervalo_meses: int | None  # None = exento de ITV
+    referencia: str
 
 
 @dataclass(frozen=True)
@@ -50,28 +61,60 @@ class ResultadoItv:
     tramo: str
     tipo_vehiculo: str
     meses_cumplidos: int
+    referencia_normativa: str
 
+
+_RD_920 = "RD 920/2017, art. 6.1 (BOE-A-2017-12841)"
+REF_L1E = f"{_RD_920}, categoría L, L1e (ciclomotores)"
+REF_RESTO_L = f"{_RD_920}, categoría L, resto de L"
+REF_M1 = f"{_RD_920}, categoría M1"
+REF_N1 = f"{_RD_920}, categoría N1"
+REF_CARAVANA = f"{_RD_920}, O2 caravanas remolcadas"
+REF_REMOLQUE = f"{_RD_920}, O2 (excepto caravanas), O3 y O4"
+REF_AGRICOLA = (
+    f"{_RD_920}, T: resto de tractores de ruedas agrícolas o forestales, "
+    "máquinas automotrices, remolques especiales y tractocarros"
+)
+REF_ALQUILER = f"{_RD_920}, categoría M1 (sin régimen especial de alquiler)"
 
 # Tramos en orden creciente de edad; el último se repite sin fin.
 TRAMOS: dict[str, tuple[Tramo, ...]] = {
     "ciclomotor": (
-        Tramo("exento_hasta_3", 0, None),
-        Tramo("bienal_mas_3", 36, 24),
+        Tramo("exento_hasta_3", 0, None, REF_L1E),
+        Tramo("bienal_mas_3", 36, 24, REF_L1E),
     ),
     "motocicleta": (
-        Tramo("exento_hasta_4", 0, None),
-        Tramo("bienal_mas_4", 48, 24),
+        Tramo("exento_hasta_4", 0, None, REF_RESTO_L),
+        Tramo("bienal_mas_4", 48, 24, REF_RESTO_L),
     ),
     "turismo": (
-        Tramo("exento_hasta_4", 0, None),
-        Tramo("bienal_4_10", 48, 24),
-        Tramo("anual_mas_10", 120, 12),
+        Tramo("exento_hasta_4", 0, None, REF_M1),
+        Tramo("bienal_4_10", 48, 24, REF_M1),
+        Tramo("anual_mas_10", 120, 12, REF_M1),
     ),
     "furgoneta": (
-        Tramo("exento_hasta_2", 0, None),
-        Tramo("bienal_2_6", 24, 24),
-        Tramo("anual_6_10", 72, 12),
-        Tramo("semestral_mas_10", 120, 6),
+        Tramo("exento_hasta_2", 0, None, REF_N1),
+        Tramo("bienal_2_6", 24, 24, REF_N1),
+        Tramo("anual_6_10", 72, 12, REF_N1),
+        Tramo("semestral_mas_10", 120, 6, REF_N1),
+    ),
+    "caravana": (
+        Tramo("exento_hasta_6", 0, None, REF_CARAVANA),
+        Tramo("bienal_mas_6", 72, 24, REF_CARAVANA),
+    ),
+    "remolque": (
+        Tramo("anual_hasta_10", 0, 12, REF_REMOLQUE),
+        Tramo("semestral_mas_10", 120, 6, REF_REMOLQUE),
+    ),
+    "agricola": (
+        Tramo("exento_hasta_8", 0, None, REF_AGRICOLA),
+        Tramo("bienal_8_16", 96, 24, REF_AGRICOLA),
+        Tramo("anual_mas_16", 192, 12, REF_AGRICOLA),
+    ),
+    "alquiler": (
+        Tramo("exento_hasta_4", 0, None, REF_ALQUILER),
+        Tramo("bienal_4_10", 48, 24, REF_ALQUILER),
+        Tramo("anual_mas_10", 120, 12, REF_ALQUILER),
     ),
 }
 
@@ -129,6 +172,10 @@ def _tramo_para(clave: str, meses: int) -> Tramo:
 def _fecha_proxima_por_calendario(clave: str, matriculacion: date, referencia: date) -> date:
     tramos = TRAMOS[clave]
     edad = next(t.edad_inicio_meses for t in tramos if t.intervalo_meses is not None)
+    if edad == 0:
+        # Sin tramo de exención (p. ej. remolque: ITV anual desde el primer año):
+        # la primera inspección vence al cumplir el primer intervalo.
+        edad = _tramo_para(clave, 0).intervalo_meses or 0
     while True:
         fecha = _sumar_meses(matriculacion, edad)
         if fecha >= referencia:
@@ -169,6 +216,7 @@ def proxima_itv(
             tramo=tramo.nombre,
             tipo_vehiculo=clave,
             meses_cumplidos=meses,
+            referencia_normativa=tramo.referencia,
         )
 
     if fecha_ultima_itv is not None:
@@ -186,6 +234,7 @@ def proxima_itv(
             tramo=tramo_ultima.nombre,
             tipo_vehiculo=clave,
             meses_cumplidos=meses,
+            referencia_normativa=tramo_ultima.referencia,
         )
 
     return ResultadoItv(
@@ -194,4 +243,5 @@ def proxima_itv(
         tramo=tramo.nombre,
         tipo_vehiculo=clave,
         meses_cumplidos=meses,
+        referencia_normativa=tramo.referencia,
     )

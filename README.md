@@ -107,8 +107,9 @@ es-md-2810  ITV 2810  Madrid     Madrid     -              91 734 73 95
 | `itv mcp` | `[--transport stdio\|streamable-http] [--port 8765]` | arranca el servidor MCP |
 | `itv datos` | `validar [--datos dir]` / `regenerar --fuente manifiesto.json` | mantenimiento del dataset |
 
-Tipos de vehículo: `cuando` acepta `turismo`, `motocicleta` (`moto`), `ciclomotor` y
-`furgoneta`; `tarifas` y `comparar` aceptan `turismo_gasolina`, `turismo_diesel`,
+Tipos de vehículo: `cuando` acepta `turismo`, `motocicleta` (`moto`), `ciclomotor`,
+`furgoneta`, `caravana`, `remolque`, `agricola` y `alquiler`; `tarifas` y `comparar`
+aceptan `turismo_gasolina`, `turismo_diesel`,
 `turismo_electrico`, `moto`, `ciclomotor` y `furgoneta`.
 
 ## Servidor MCP: copiar y pegar

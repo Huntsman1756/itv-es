@@ -227,11 +227,90 @@ def test_fecha_referencia_anterior_a_matriculacion():
         proxima_itv(MATRICULA, "turismo", date(1999, 1, 1))
 
 
-def test_tramos_declarados_para_los_cuatro_tipos():
-    assert set(TRAMOS) == {"ciclomotor", "motocicleta", "turismo", "furgoneta"}
+def test_tramos_declarados_para_todos_los_tipos():
+    assert set(TRAMOS) == {
+        "ciclomotor",
+        "motocicleta",
+        "turismo",
+        "furgoneta",
+        "caravana",
+        "remolque",
+        "agricola",
+        "alquiler",
+    }
     assert [t.nombre for t in TRAMOS["furgoneta"]] == [
         "exento_hasta_2",
         "bienal_2_6",
         "anual_6_10",
         "semestral_mas_10",
     ]
+
+
+# --- Tipos nuevos del art. 6.1 del RD 920/2017 ------------------------------
+
+
+@pytest.mark.parametrize(
+    ("tipo", "referencia", "tramo", "estado", "fecha_proxima"),
+    [
+        # O2 caravanas remolcadas: hasta 6 años exento; después bienal.
+        ("caravana", date(2005, 6, 15), "exento_hasta_6", ESTADO_EXENTO, date(2006, 6, 15)),
+        # O2 (no caravanas), O3 y O4: anual hasta 10 años; después semestral.
+        (
+            "remolque",
+            date(2004, 6, 16),
+            "anual_hasta_10",
+            ESTADO_PROXIMA_CITA,
+            date(2005, 6, 15),
+        ),
+        # T agrícolas (resto de tractores, máquinas y remolques especiales):
+        # hasta 8 años exento; de 8 a 16 bienal; más de 16 anual.
+        ("agricola", date(2009, 6, 15), "bienal_8_16", ESTADO_PROXIMA_CITA, date(2010, 6, 15)),
+        # Alquiler: categoría M1 sin régimen especial (4, 2 y 1 año).
+        ("alquiler", date(2005, 6, 15), "bienal_4_10", ESTADO_PROXIMA_CITA, date(2006, 6, 15)),
+    ],
+)
+def test_tipos_nuevos_rd_920_2017(tipo, referencia, tramo, estado, fecha_proxima):
+    resultado = proxima_itv(MATRICULA, tipo, referencia)
+    assert resultado.tipo_vehiculo == tipo
+    assert resultado.tramo == tramo
+    assert resultado.estado == estado
+    assert resultado.fecha_proxima == fecha_proxima
+    assert resultado.referencia_normativa.startswith("RD 920/2017, art. 6.1")
+
+
+def test_cada_tramo_lleva_su_referencia_normativa():
+    for tipo, tramos in TRAMOS.items():
+        for tramo in tramos:
+            assert "RD 920/2017, art. 6.1" in tramo.referencia, (tipo, tramo.nombre)
+
+
+def test_caravana_al_cumplir_6_anios_pasa_a_bienal():
+    resultado = proxima_itv(MATRICULA, "caravana", date(2006, 6, 15))
+    assert resultado.tramo == "bienal_mas_6"
+    assert resultado.estado == ESTADO_PROXIMA_CITA
+    assert resultado.fecha_proxima == date(2006, 6, 15)
+
+
+def test_remolque_sin_exencion_primera_itv_al_primer_anio():
+    # Remolque O2/O3/O4: ITV anual desde el primer año, sin exención inicial.
+    resultado = proxima_itv(date(2020, 3, 15), "remolque", date(2020, 3, 15))
+    assert resultado.tramo == "anual_hasta_10"
+    assert resultado.fecha_proxima == date(2021, 3, 15)
+    assert proxima_itv(MATRICULA, "remolque", date(2010, 6, 15)).tramo == "semestral_mas_10"
+
+
+def test_agricola_exento_hasta_8_y_anual_desde_16():
+    exento = proxima_itv(MATRICULA, "agricola", date(2007, 6, 15))
+    assert exento.estado == ESTADO_EXENTO
+    assert exento.tramo == "exento_hasta_8"
+    assert exento.fecha_proxima == date(2008, 6, 15)
+    anual = proxima_itv(MATRICULA, "agricola", date(2016, 6, 15))
+    assert anual.tramo == "anual_mas_16"
+    assert anual.fecha_proxima == date(2016, 6, 15)
+
+
+def test_alquiler_exento_hasta_4_anios():
+    resultado = proxima_itv(MATRICULA, "alquiler", date(2003, 6, 15))
+    assert resultado.estado == ESTADO_EXENTO
+    assert resultado.tramo == "exento_hasta_4"
+    assert resultado.fecha_proxima == date(2004, 6, 15)
