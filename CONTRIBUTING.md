@@ -54,6 +54,10 @@ Las tarifas viven en `src/itv_es/data/tarifas.json` (una entrada por comunidad e
 
 ## Añadir o actualizar estaciones
 
+Para dar de alta una comunidad nueva (inventariar la fuente, comprobar la licencia, grabar
+un fixture sin red y respetar `robots.txt`), sigue la [guía de contribución de nuevas
+fuentes](docs/nuevas-fuentes.md).
+
 El catálogo es `src/itv_es/data/estaciones.json` (lista ordenada por `id`) y su cobertura
 por comunidad es `src/itv_es/data/cobertura.json`. Cada estación usa exactamente estos
 campos, en este orden: `id`, `nombre`, `operador`, `direccion`, `codigo_postal`,

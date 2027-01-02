@@ -223,3 +223,26 @@ def test_readme_y_contributing_documentan_instalacion_mcp_y_datos():
     assert "itv datos regenerar" in contrib and "itv datos validar" in contrib
     assert "docs/autopilot/fuentes.md" in contrib
     assert "liberalizado" in contrib
+
+
+def test_guia_de_nuevas_fuentes_documenta_alta_de_fuentes():
+    guia = RAIZ / "docs" / "nuevas-fuentes.md"
+    assert guia.exists(), "falta la guía de contribución de nuevas fuentes"
+    texto = guia.read_text(encoding="utf-8")
+    # Secciones mínimas para dar de alta una fuente.
+    for seccion in (
+        "docs/autopilot/fuentes.md",
+        "robots.txt",
+        "fixture",
+        "licencia",
+        "fuente_url",
+        "capturado_en",
+    ):
+        assert seccion in texto, f"la guía no menciona {seccion!r}"
+    # Campos obligatorios por registro y comprobación de licencia explícitos.
+    assert "fuente_url" in texto and "capturado_en" in texto
+    assert "licencia y condiciones" in texto.lower()
+    assert "sin red ni claves" in texto
+    # Enlazada desde la guía de contribución para que sea descubrible.
+    contrib = (RAIZ / "CONTRIBUTING.md").read_text(encoding="utf-8")
+    assert "docs/nuevas-fuentes.md" in contrib
