@@ -1053,6 +1053,8 @@ CAMPOS_ESTACION = (
 CAMPOS_ESTACION_OBLIGATORIOS = (
     "id", "nombre", "municipio", "provincia", "comunidad_autonoma", "fuente_url", "capturado_en",
 )
+# Procedencia de las coordenadas rellenadas al geocodificar (esquema 2.1).
+CAMPOS_ESTACION_OPCIONALES = ("geocodificado_fuente", "geocodificado_url")
 _SIN_LISTADO = "Sin listado oficial de estaciones ITV reutilizable en el portal de datos abiertos"
 _SIN_LISTADO_LOCAL = "Sin listado oficial de estaciones ITV reutilizable localizado"
 _SIN_LISTADO_AUTONOMICO = (
@@ -1116,7 +1118,10 @@ def validar_dataset(estaciones, cobertura):
         raise EstacionInvalidaError("El dataset debe ser una lista JSON no vacía de estaciones")
     ids = []
     for idx, estacion in enumerate(estaciones):
-        if not isinstance(estacion, dict) or tuple(estacion) != CAMPOS_ESTACION:
+        campos = tuple(estacion) if isinstance(estacion, dict) else ()
+        extras = campos[len(CAMPOS_ESTACION):]
+        esperados = CAMPOS_ESTACION + tuple(c for c in CAMPOS_ESTACION_OPCIONALES if c in extras)
+        if campos != esperados:
             raise EstacionInvalidaError(
                 f"Registro índice {idx}: se esperaban los campos {list(CAMPOS_ESTACION)}"
             )

@@ -330,8 +330,18 @@ def test_dataset_esquema_y_orden():
         + sum(CONTEO_PARTE_3_FINAL.values())
     )
 
+    geocodificados = 0
     for registro in registros:
-        assert list(registro) == CAMPOS
+        # Esquema 2.1: lat/lon opcionales y, si se geocodificó, la procedencia
+        # de CartoCiudad al final del registro sin pisar la fuente original.
+        assert list(registro)[: len(CAMPOS)] == CAMPOS
+        extras = list(registro)[len(CAMPOS):]
+        assert extras in ([], ["geocodificado_fuente", "geocodificado_url"])
+        if extras:
+            geocodificados += 1
+            assert registro["geocodificado_fuente"] == "CartoCiudad"
+            assert registro["geocodificado_url"].startswith("https://www.cartociudad.es/")
+            assert registro["lat"] is not None and registro["lon"] is not None
         for campo in CAMPOS_OBLIGATORIOS:
             assert registro[campo] not in (None, "")
         comunidad = registro["comunidad_autonoma"]
@@ -344,6 +354,8 @@ def test_dataset_esquema_y_orden():
     ids = [registro["id"] for registro in registros]
     assert ids == sorted(ids)
     assert len(set(ids)) == len(ids)
+    # El dataset regenerado incluye estaciones geocodificadas por CartoCiudad.
+    assert geocodificados > 0
     conteo = Counter(CONTEO_PARTE_2)
     conteo.update(CONTEO_PARTE_3)
     conteo.update(CONTEO_PARTE_3_FINAL)

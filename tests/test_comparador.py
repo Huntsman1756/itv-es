@@ -48,14 +48,18 @@ def test_madrid_frente_a_guadalajara_toledo_segovia_con_precio_local_fijo():
     assert barata["provincia"] in {"Guadalajara", "Toledo", "Cuenca"}
     assert resultado["ahorro_estimado"] == round(40.0 - esperado_clm, 2) == 8.49
 
-    # Sin coordenadas no se afirma cercanía: es una estación de la provincia vecina.
-    assert resultado["estacion_cercana"] is None
-    estacion = resultado["estacion_provincia"]
+    # Toledo tiene estaciones geocodificadas: se afirma la más cercana con su
+    # distancia real y la vecina más barata es Toledo.
+    assert barata["provincia"] == "Toledo"
+    estacion = resultado["estacion_cercana"]
     assert estacion is not None
-    assert estacion["provincia"] == barata["provincia"]
-    assert barata["estacion_cercana"] is None
-    assert estacion == barata["estacion_provincia"]
-    assert "no se afirma que sea la más cercana" in resultado["explicacion"]
+    assert estacion["id"] == "es-cm-4501"
+    assert estacion["geocodificado_fuente"] == "CartoCiudad"
+    assert estacion["distancia_km"] == 63.15
+    assert resultado["estacion_provincia"] is None
+    assert barata["estacion_cercana"] == estacion
+    assert barata["estacion_provincia"] is None
+    assert "no se afirma que sea la más cercana" not in resultado["explicacion"]
     assert resultado["procedencia"]["local"]["id"] == "madrid"
     assert resultado["procedencia"]["vecina_mas_barata"]["id"] == "castilla-la-mancha"
     assert barata["procedencia"]["fuente_url"].startswith("https://")
