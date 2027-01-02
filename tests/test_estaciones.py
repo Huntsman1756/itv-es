@@ -337,6 +337,7 @@ def test_dataset_esquema_y_orden():
         + sum(CONTEO_PARTE_3.values())
         + sum(CONTEO_PARTE_3_FINAL.values())
         + sum(CONTEO_PARTE_2_DE_4.values())
+        + sum(CONTEO_PARTE_3_DE_4.values())
     )
 
     geocodificados = 0
@@ -355,10 +356,11 @@ def test_dataset_esquema_y_orden():
             assert registro[campo] not in (None, "")
         comunidad = registro["comunidad_autonoma"]
         assert comunidad in (*COMUNIDADES_PARTE_2, *COMUNIDADES_PARTE_3, *PARTE_3_FINAL,
-                              *FUENTE_PREFIJO_PARTE_2_DE_4)
+                              *FUENTE_PREFIJO_PARTE_2_DE_4, *COMUNIDADES_PARTE_3_DE_4)
         assert "aeca-itv.com" not in registro["fuente_url"]
         prefijo = {**FUENTE_PREFIJO_PARTE_2, **FUENTE_PREFIJO_PARTE_3,
-                   **FUENTE_PREFIJO_FINAL, **FUENTE_PREFIJO_PARTE_2_DE_4}[comunidad]
+                   **FUENTE_PREFIJO_FINAL, **FUENTE_PREFIJO_PARTE_2_DE_4,
+                   **FUENTE_PREFIJO_PARTE_3_DE_4}[comunidad]
         assert registro["fuente_url"].startswith(prefijo)
 
     ids = [registro["id"] for registro in registros]
@@ -370,6 +372,7 @@ def test_dataset_esquema_y_orden():
     conteo.update(CONTEO_PARTE_3)
     conteo.update(CONTEO_PARTE_3_FINAL)
     conteo.update(CONTEO_PARTE_2_DE_4)
+    conteo.update(CONTEO_PARTE_3_DE_4)
     assert Counter(registro["comunidad_autonoma"] for registro in registros) == conteo
 
     # El fichero incluye, byte a byte, los registros de las fuentes oficiales.
@@ -455,13 +458,20 @@ def test_aeca_usa_los_campos_reales_de_la_fuente():
 
 DATOS = Path(__file__).resolve().parents[1] / "src" / "itv_es" / "data"
 MANIFIESTO = FIXTURES_DIR / "fuentes.json"
-COMUNIDADES_AUSENTES = {"Asturias", "Cantabria", "Ceuta", "Melilla", "Navarra",
-                        "País Vasco", "Región de Murcia"}
+COMUNIDADES_AUSENTES = {"Asturias", "Cantabria", "Navarra", "País Vasco"}
 CONTEO_PARTE_2_DE_4 = {"Andalucía": 8, "Canarias": 2, "Illes Balears": 1}
 FUENTE_PREFIJO_PARTE_2_DE_4 = {
     "Andalucía": "https://www.veiasa.es/",
     "Canarias": "https://www.gobiernodecanarias.org/",
     "Illes Balears": "https://www.conselldemallorca.es/",
+}
+# Estaciones de Murcia, Ceuta y Melilla publicadas en la parte 3 de 4 (#90).
+COMUNIDADES_PARTE_3_DE_4 = ("Región de Murcia", "Ceuta", "Melilla")
+CONTEO_PARTE_3_DE_4 = {"Región de Murcia": 1, "Ceuta": 1, "Melilla": 2}
+FUENTE_PREFIJO_PARTE_3_DE_4 = {
+    "Región de Murcia": "https://mui.carm.es/",
+    "Ceuta": "https://www.itevelesa.com/",
+    "Melilla": "https://melilla.ivesur.es/",
 }
 
 
@@ -530,7 +540,8 @@ def test_cobertura_publicada_ordenada_y_con_motivos():
     ausentes = {e["comunidad"]: e["motivo"] for e in cobertura if not e["incluida"]}
     assert set(ausentes) == COMUNIDADES_AUSENTES and all(ausentes.values())
     incluidas = {e["comunidad"]: e["registros"] for e in cobertura if e["incluida"]}
-    assert incluidas == {**incluidas, **CONTEO_PARTE_3_FINAL, **CONTEO_PARTE_2_DE_4}
+    assert incluidas == {**incluidas, **CONTEO_PARTE_3_FINAL, **CONTEO_PARTE_2_DE_4,
+                         **CONTEO_PARTE_3_DE_4}
 
 
 def test_manifiesto_llama_a_todas_las_fuentes():
@@ -728,9 +739,39 @@ def test_dataset_publicado_cubre_cada_provincia_de_andalucia_canarias_y_baleares
         assert estacion["fuente_url"].startswith("https://") and estacion["capturado_en"]
 
 
+def _nuevas_parte_3_de_4():
+    estaciones = []
+    for comunidad in COMUNIDADES_PARTE_3_DE_4:
+        ruta, recolectar, _, _ = COMUNIDADES_SIN_COBERTURA[comunidad]
+        estaciones += recolectar(FIXTURES_DIR / ruta, capturado_en=PARTE_3_CAPTURADO)
+    return estaciones
+
+
+def test_dataset_publicado_incluye_murcia_ceuta_y_melilla():
+    estaciones = json.loads(DATASET.read_text(encoding="utf-8"))
+    conteo = Counter(e["comunidad_autonoma"] for e in estaciones)
+    assert conteo["Región de Murcia"] >= 1
+    assert conteo["Ceuta"] >= 1 and conteo["Melilla"] >= 1
+    por_id = {e["id"]: e for e in estaciones}
+    for estacion in _nuevas_parte_3_de_4():
+        publicada = por_id[estacion["id"]]
+        assert publicada["fuente_url"].startswith("https://")
+        assert publicada["capturado_en"]
+
+
+def test_las_estaciones_nuevas_son_buscables_por_municipio_y_codigo_postal():
+    from itv_es.core.busqueda import buscar
+
+    for estacion in _nuevas_parte_3_de_4():
+        por_municipio = {e["id"] for e in buscar(estacion["municipio"])}
+        por_cp = {e["id"] for e in buscar(estacion["codigo_postal"])}
+        assert estacion["id"] in por_municipio, estacion["id"]
+        assert estacion["id"] in por_cp, estacion["id"]
+
+
 def test_dedup_no_reporta_duplicados_entre_las_estaciones_nuevas_y_el_dataset():
     estaciones = json.loads(DATASET.read_text(encoding="utf-8"))
-    nuevas = _nuevas_parte_2()
+    nuevas = _nuevas_parte_2() + _nuevas_parte_3_de_4()
     ids_nuevos = {e["id"] for e in nuevas}
     existentes = [e for e in estaciones if e["id"] not in ids_nuevos]
     assert deduplicar_estaciones(nuevas, existentes=existentes) == sorted(
