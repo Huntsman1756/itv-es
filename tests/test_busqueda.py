@@ -29,6 +29,25 @@ def test_buscar_por_provincia():
     assert all(e["provincia"] == "Badajoz" for e in resultados)
 
 
+COMUNIDADES_NUEVAS = (
+    ("Andalucía", "Antequera", "29200"),
+    ("Canarias", "Antigua", "35630"),
+    ("Illes Balears", "Inca", "07300"),
+    ("Región de Murcia", "Lorquí", "30564"),
+    ("Ceuta", "Ceuta", "51003"),
+    ("Melilla", "Melilla", "52006"),
+)
+
+
+@pytest.mark.parametrize(("comunidad", "municipio", "codigo_postal"), COMUNIDADES_NUEVAS)
+def test_buscar_por_municipio_y_cp_en_cada_comunidad_nueva(comunidad, municipio, codigo_postal):
+    por_municipio = buscar(municipio)
+    assert any(e["comunidad_autonoma"] == comunidad for e in por_municipio), comunidad
+    por_cp = buscar(codigo_postal)
+    assert por_cp and all(e["codigo_postal"] == codigo_postal for e in por_cp)
+    assert any(e["comunidad_autonoma"] == comunidad for e in por_cp), comunidad
+
+
 def test_buscar_vacio_no_devuelve_nada():
     assert buscar("") == []
     assert buscar("   ") == []

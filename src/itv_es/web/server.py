@@ -16,7 +16,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 from itv_es import __version__
-from itv_es.core.busqueda import buscar, fuente_comun, sugerencias
+from itv_es.core.busqueda import buscar, buscar_comunidad, fuente_comun, sugerencias
 from itv_es.core.caducidad import proxima_itv
 from itv_es.core.comparador import comparar
 from itv_es.core.estado import comunidad_no_incluida, resumen
@@ -177,7 +177,9 @@ def build_handler():
                 self._enviar(200, PAGINA_HTML.encode("utf-8"), "text/html; charset=utf-8")
                 return
             if ruta == "/estaciones":
-                html = pagina_estaciones(_cargar_estaciones())
+                ccaa = (parse_qs(partes.query).get("ccaa") or [None])[0]
+                estaciones = buscar_comunidad(ccaa) if ccaa else _cargar_estaciones()
+                html = pagina_estaciones(estaciones)
                 self._enviar(200, html.encode("utf-8"), "text/html; charset=utf-8")
                 return
             if ruta == "/estaciones/con-cita":

@@ -7,12 +7,14 @@ import pytest
 
 from itv_es import cli
 from itv_es.data.estaciones import (
+    COMUNIDAD_DE_PROVINCIA,
     EstacionInvalidaError,
     construir_cobertura,
     informe_cobertura_provincias,
     validar_ficheros,
 )
-from itv_es.data.integridad import DIRECTORIO_DATOS, main as integridad_main
+from itv_es.data.integridad import DIRECTORIO_DATOS
+from itv_es.data.integridad import main as integridad_main
 from itv_es.web.server import _informe_cobertura
 
 
@@ -72,6 +74,31 @@ def test_informe_del_dataset_publicado_sin_red():
     assert "Asturias" in informe["huecos"] and "Almería" not in informe["huecos"]
     assert sum(informe["estaciones_por_provincia"].values()) <= len(estaciones)
     assert validar_ficheros(DIRECTORIO_DATOS)["informe_cobertura"] == informe
+
+
+COMUNIDADES_PARTE_4 = ("es-an", "es-cn", "es-ib", "es-mc", "es-ce", "es-ml")
+
+
+def test_dataset_regenerado_cubre_las_seis_comunidades_nuevas():
+    estaciones = json.loads((DIRECTORIO_DATOS / "estaciones.json").read_text(encoding="utf-8"))
+    cobertura = json.loads((DIRECTORIO_DATOS / "cobertura.json").read_text(encoding="utf-8"))
+    informe = informe_cobertura_provincias(estaciones, cobertura)
+    regenerada = {entrada["id"]: entrada for entrada in construir_cobertura(estaciones)}
+    publicada = {entrada["id"]: entrada for entrada in cobertura}
+    for cid in COMUNIDADES_PARTE_4:
+        entrada = publicada[cid]
+        assert entrada["incluida"] is True and entrada["registros"] > 0, cid
+        assert entrada["motivo"] is None, cid
+        assert {k: entrada[k] for k in regenerada[cid]} == regenerada[cid], cid
+        comunidad = entrada["comunidad"]
+        provincias = [p for p, c in COMUNIDAD_DE_PROVINCIA.items() if c == comunidad]
+        assert provincias, comunidad
+        sin_estaciones = [p for p in provincias if not informe["estaciones_por_provincia"][p]]
+        assert sin_estaciones == [], comunidad
+        assert not set(provincias) & set(informe["huecos"]), comunidad
+    assert informe["huecos_en_comunidades_incluidas"] == []
+    incluidas = validar_ficheros(DIRECTORIO_DATOS)["comunidades_incluidas"]
+    assert {publicada[cid]["comunidad"] for cid in COMUNIDADES_PARTE_4} <= set(incluidas)
 
 
 def test_ruta_web_informe_cobertura():
