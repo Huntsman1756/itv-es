@@ -1,8 +1,13 @@
 """Verificador de enlaces de cita previa con fixtures grabados (cero red)."""
 
+import http.client
+import json
+import threading
 from pathlib import Path
 
+from itv_es.cli import main
 from itv_es.core.cita_previa import VerificadorCitaPrevia, verificar_estaciones
+from itv_es.web.server import ServidorWeb
 
 FIXTURES = Path(__file__).parent / "fixtures" / "cita_previa"
 DOMINIO = "https://itv.example"
@@ -127,3 +132,106 @@ def test_red_caida_da_error_y_no_lanza():
         [{"id": "a", "url_cita": f"{DOMINIO}/cita-previa"}]
     )
     assert resultados[0].estado == "error"
+
+
+def test_extremo_a_extremo_citas_dataset_cli_y_web(tmp_path, monkeypatch, capsys):
+    """CLI con fixtures: deja null la estación sin cita y la web la marca."""
+    datos = tmp_path / "datos"
+    datos.mkdir()
+    estaciones = json.loads(_fixture("estaciones_fixture.json"))
+    (datos / "estaciones.json").write_text(
+        json.dumps(estaciones, ensure_ascii=False), encoding="utf-8"
+    )
+    url_ok = f"{DOMINIO}/cita-previa"
+    descarga = DescargaGrabada({url_ok: (200, url_ok, _fixture("pagina_cita.html"))})
+    monkeypatch.setattr("itv_es.core.cita_previa._descargar_http", descarga)
+
+    codigo = main(
+        [
+            "datos",
+            "verificar-citas",
+            "--datos",
+            str(datos),
+            "--cache",
+            str(tmp_path / "cache.json"),
+            "--espera",
+            "0",
+        ]
+    )
+    assert codigo == 0
+    resumen = json.loads(capsys.readouterr().out)
+    assert resumen["actualizadas"] == ["es-test-sin"]
+
+    guardadas = json.loads((datos / "estaciones.json").read_text(encoding="utf-8"))
+    por_id = {e["id"]: e for e in guardadas}
+    assert por_id["es-test-sin"]["url_cita"] is None
+    assert por_id["es-test-con"]["url_cita"] == url_ok
+
+    import itv_es.web.server as servidor_mod
+
+    monkeypatch.setattr(servidor_mod, "DIRECTORIO_DATOS", datos)
+    httpd = ServidorWeb("127.0.0.1", 0)
+    hilo = threading.Thread(target=httpd.serve_forever, daemon=True)
+    hilo.start()
+    try:
+        puerto = httpd.server_address[1]
+        conexion = http.client.HTTPConnection("127.0.0.1", puerto, timeout=5)
+        try:
+            conexion.request("GET", "/estaciones")
+            respuesta = conexion.getresponse()
+            html = respuesta.read().decode("utf-8")
+            assert respuesta.status == 200
+            assert '<span class="sin-cita">Sin cita previa directa</span>' in html
+            assert f'href="{url_ok}"' in html
+
+            conexion.request("GET", "/estaciones/con-cita")
+            respuesta = conexion.getresponse()
+            html_con_cita = respuesta.read().decode("utf-8")
+            assert respuesta.status == 200
+            assert "Cita previa" in html_con_cita
+            assert f'href="{url_ok}"' in html_con_cita
+            assert "Estación sin cita" not in html_con_cita
+        finally:
+            conexion.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        hilo.join(timeout=5)
+
+
+def test_regenerar_con_verificacion_de_citas_aplica_el_verificador(tmp_path, monkeypatch, capsys):
+    manifiesto = Path(__file__).parent / "fixtures" / "fuentes.json"
+
+    def descarga(url: str):
+        if url.endswith("/robots.txt"):
+            return 200, url, _fixture("robots_permite.txt")
+        if "cita-previa" in url:
+            return 200, url, _fixture("pagina_cita.html")
+        return 404, url, ""
+
+    monkeypatch.setattr("itv_es.core.cita_previa._descargar_http", descarga)
+    codigo = main(
+        [
+            "datos",
+            "regenerar",
+            "--fuente",
+            str(manifiesto),
+            "--salida",
+            str(tmp_path),
+            "--verificar-citas",
+            "--cache",
+            str(tmp_path / "cache.json"),
+            "--espera",
+            "0",
+        ]
+    )
+    assert codigo == 0
+    resumen = json.loads(capsys.readouterr().out)
+    assert "es-ga-itv-coruna-sabon" in resumen["citas"]["actualizadas"]
+    assert "es-ga-itv-allo" not in resumen["citas"]["actualizadas"]
+    publicadas = {
+        e["id"]: e
+        for e in json.loads((tmp_path / "estaciones.json").read_text(encoding="utf-8"))
+    }
+    assert publicadas["es-ga-itv-coruna-sabon"]["url_cita"] is None
+    assert publicadas["es-ga-itv-allo"]["url_cita"].startswith("https://")

@@ -22,7 +22,7 @@ from itv_es.core.comparador import comparar
 from itv_es.core.estado import comunidad_no_incluida, resumen
 from itv_es.data.estaciones import DIRECTORIO_DATOS, informe_cobertura_provincias
 from itv_es.data.frescura import UMBRAL_DIAS_POR_DEFECTO, cargar_frescura
-from itv_es.web.page import PAGINA_HTML
+from itv_es.web.page import PAGINA_HTML, pagina_con_cita, pagina_estaciones
 
 FUENTE_URL_CADUCIDAD = "https://www.boe.es/buscar/act.php?id=BOE-A-2017-12841"
 
@@ -87,9 +87,7 @@ def _estaciones(query: dict[str, list[str]]) -> dict[str, Any]:
     if provincia:
         filtro = _normalizar(provincia)
         estaciones = [e for e in estaciones if filtro in _normalizar(e["provincia"])]
-    resultado = [
-        {**e, "enlace_cita": e.get("url_cita") or e.get("fuente_url")} for e in estaciones
-    ]
+    resultado = [{**e, "enlace_cita": e.get("url_cita") or None} for e in estaciones]
     no_incluida = comunidad_no_incluida(consulta) if not resultado else None
     return {
         "consulta": consulta,
@@ -118,6 +116,10 @@ def _comparar(query: dict[str, list[str]]) -> dict[str, Any]:
 
 def _estado() -> dict[str, Any]:
     return {"ok": True, "estado": "ok", "version": __version__, "datos": resumen()}
+
+
+def _cargar_estaciones() -> list[dict[str, Any]]:
+    return json.loads((DIRECTORIO_DATOS / "estaciones.json").read_text(encoding="utf-8"))
 
 
 def _informe_cobertura(query: dict[str, list[str]]) -> dict[str, Any]:
@@ -170,8 +172,16 @@ def build_handler():
         def do_GET(self) -> None:
             partes = urlsplit(self.path)
             ruta = partes.path
-            if ruta in ("/", "/estaciones"):
+            if ruta == "/":
                 self._enviar(200, PAGINA_HTML.encode("utf-8"), "text/html; charset=utf-8")
+                return
+            if ruta == "/estaciones":
+                html = pagina_estaciones(_cargar_estaciones())
+                self._enviar(200, html.encode("utf-8"), "text/html; charset=utf-8")
+                return
+            if ruta == "/estaciones/con-cita":
+                html = pagina_con_cita(_cargar_estaciones())
+                self._enviar(200, html.encode("utf-8"), "text/html; charset=utf-8")
                 return
             if ruta == "/api/estado":
                 self._json(200, _estado())

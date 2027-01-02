@@ -27,6 +27,36 @@ def _filas_segunda_inspeccion() -> str:
     )
 
 
+def _celda_cita(estacion: dict) -> str:
+    url = estacion.get("url_cita")
+    if url:
+        return (
+            f'<a href="{html.escape(url)}" rel="noopener noreferrer" '
+            f'target="_blank">Pedir cita</a>'
+        )
+    return '<span class="sin-cita">Sin cita previa directa</span>'
+
+
+def listado_estaciones(estaciones: list[dict]) -> str:
+    """Tabla de estaciones con teléfono y enlace de cita o marcado sin cita."""
+    filas = []
+    for e in estaciones:
+        filas.append(
+            "<tr>"
+            f"<td>{html.escape(e.get('nombre') or '')}</td>"
+            f"<td>{html.escape(e.get('municipio') or '')}</td>"
+            f"<td>{html.escape(e.get('telefono') or '—')}</td>"
+            f"<td>{_celda_cita(e)}</td>"
+            "</tr>"
+        )
+    return (
+        "<table><thead><tr><th>Estación</th><th>Municipio</th>"
+        "<th>Teléfono</th><th>Cita</th></tr></thead><tbody>"
+        + "".join(filas)
+        + "</tbody></table>"
+    )
+
+
 PAGINA_HTML = """<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -85,6 +115,7 @@ th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: 
 th { color: var(--muted); font-weight: 600; }
 .src { color: var(--muted); font-size: 12px; margin-top: 8px; }
 .aviso { color: var(--warn); }
+.sin-cita { color: var(--warn); font-size: 12px; }
 a { color: var(--accent); }
 @media (max-width: 480px) {
   header { padding: 12px 16px; }
@@ -133,6 +164,9 @@ a { color: var(--accent); }
       <button type="submit" class="primary">Buscar estaciones</button>
     </form>
     <div class="resultado" id="resultado-estaciones" role="status" aria-live="polite"></div>
+    <div id="bloque-listado-estaciones">
+{{LISTADO_ESTACIONES}}
+    </div>
   </section>
 
   <section id="bloque-comparar">
@@ -251,7 +285,11 @@ a { color: var(--accent); }
           fila.appendChild(el("td", e.telefono || "—"));
           var td = el("td");
           if (e.enlace_cita) td.appendChild(enlace("Pedir cita", e.enlace_cita));
-          else td.textContent = "—";
+          else {
+            var sinCita = el("span", "Sin cita previa directa");
+            sinCita.className = "sin-cita";
+            td.appendChild(sinCita);
+          }
           fila.appendChild(td);
           tabla.appendChild(fila);
         });
@@ -308,6 +346,20 @@ a { color: var(--accent); }
 </script>
 </body>
 </html>
-""".replace("{{FILAS_SEGUNDA_INSPECCION}}", _filas_segunda_inspeccion()).replace(
-    "{{FILAS_COMUNIDADES_EXCLUIDAS}}", _filas_comunidades_excluidas()
-)
+"""
+PAGINA_BASE = PAGINA_HTML.replace(
+    "{{FILAS_SEGUNDA_INSPECCION}}", _filas_segunda_inspeccion()
+).replace("{{FILAS_COMUNIDADES_EXCLUIDAS}}", _filas_comunidades_excluidas())
+PAGINA_HTML = PAGINA_BASE.replace("{{LISTADO_ESTACIONES}}", "")
+
+
+def pagina_estaciones(estaciones: list[dict]) -> str:
+    return PAGINA_BASE.replace("{{LISTADO_ESTACIONES}}", listado_estaciones(estaciones))
+
+
+def pagina_con_cita(estaciones: list[dict]) -> str:
+    con_cita = [e for e in estaciones if e.get("url_cita")]
+    return PAGINA_BASE.replace(
+        "{{LISTADO_ESTACIONES}}",
+        "<h2>Cita previa</h2>\n" + listado_estaciones(con_cita),
+    )
