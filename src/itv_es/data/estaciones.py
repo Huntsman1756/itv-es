@@ -632,6 +632,37 @@ def _validar_y_ordenar(estaciones):
     return sorted(estaciones, key=lambda e: e["id"])
 
 
+def _normalizar_direccion(direccion):
+    sin_tildes = unicodedata.normalize("NFKD", direccion).encode("ascii", "ignore").decode("ascii")
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", sin_tildes.lower()).split())
+
+
+def _claves_estacion(estacion):
+    claves = [("dir", _normalizar_direccion(estacion["direccion"]),
+               estacion["codigo_postal"])]
+    if estacion.get("lat") is not None and estacion.get("lon") is not None:
+        # ponytail: redondeo a 4 decimales (~11 m); ajustar si salen duplicados más lejanos.
+        claves.append(("geo", round(estacion["lat"], 4), round(estacion["lon"], 4)))
+    return claves
+
+
+def deduplicar_estaciones(nuevas, existentes=()):
+    """Descarta las estaciones nuevas que repiten dirección y CP o coordenadas.
+
+    Compara contra ``existentes`` y entre las propias nuevas, conservando la
+    primera por ``id``; las existentes se devuelven siempre intactas.
+    """
+    vistas = {clave for estacion in existentes for clave in _claves_estacion(estacion)}
+    resultado = []
+    for estacion in sorted(nuevas, key=lambda e: e["id"]):
+        claves = _claves_estacion(estacion)
+        if any(clave in vistas for clave in claves):
+            continue
+        vistas.update(claves)
+        resultado.append(estacion)
+    return resultado
+
+
 def _titulo_es(texto):
     particulas = {"de", "del", "la", "las", "los", "el", "y"}
     return " ".join(p.lower() if i and p.lower() in particulas else p.capitalize()
@@ -1401,14 +1432,19 @@ _SIN_LISTADO_AUTONOMICO = (
 )
 # id: (comunidad, licencia o None, motivo si no hay listado oficial reutilizable)
 COMUNIDADES = {
-    "es-an": ("Andalucía", None, _SIN_LISTADO), "es-ar": ("Aragón", "CC BY 4.0", None),
+    "es-an": ("Andalucía",
+              ("Página oficial de Veiasa (Junta de Andalucía); "
+               "sin condiciones de reutilización declaradas"), _SIN_LISTADO),
+    "es-ar": ("Aragón", "CC BY 4.0", None),
     "es-as": ("Asturias", None, _SIN_LISTADO_AUTONOMICO),
     "es-cb": ("Cantabria", None,
               "Portal oficial con licencia CC BY 3.0 ES, pero sin listado de estaciones publicado"),
     "es-ce": ("Ceuta", None, _SIN_LISTADO_LOCAL),
     "es-cl": ("Castilla y León", "CC BY 4.0", None),
     "es-cm": ("Castilla-La Mancha", "CC BY-SA 3.0 ES", None),
-    "es-cn": ("Canarias", None,
+    "es-cn": ("Canarias",
+              ("Portal oficial del Gobierno de Canarias; "
+               "sin condiciones de reutilización declaradas"),
               ("El portal de datos abiertos solo publica estadísticas "
                "de inspecciones, no de estaciones")),
     "es-ct": ("Cataluña", "Condiciones de uso de los datos abiertos de la Generalitat", None),
@@ -1418,8 +1454,11 @@ COMUNIDADES = {
     "es-nc": ("Navarra", None, _SIN_LISTADO_AUTONOMICO),
     "es-pv": ("País Vasco", None, _SIN_LISTADO_AUTONOMICO),
     "es-ri": ("La Rioja", "CC BY 4.0", None),
-    "es-ib": ("Illes Balears", None, ("Sin listado oficial reutilizable localizado "
-                                      "(el portal de datos abiertos no responde)")),
+    "es-ib": ("Illes Balears",
+              ("Página oficial del Consell de Mallorca; "
+               "sin condiciones de reutilización declaradas"),
+              ("Sin listado oficial reutilizable localizado "
+               "(el portal de datos abiertos no responde)")),
     "es-mc": ("Región de Murcia", None, _SIN_LISTADO),
     "es-md": ("Comunidad de Madrid", "Aviso legal de la Comunidad de Madrid", None),
     "es-ml": ("Melilla", None, _SIN_LISTADO_LOCAL),
@@ -1427,7 +1466,10 @@ COMUNIDADES = {
 }
 # Fuentes que el manifiesto debe declarar y que el recolector llama siempre.
 FUENTES_MANIFIESTO = ("cataluna", "castilla_leon", "castilla_la_mancha", "madrid", "aragon",
-                      "valencia", "extremadura", "galicia", "rioja")
+                      "valencia", "extremadura", "galicia", "rioja",
+                      "andalucia", "canarias", "baleares")
+# Fuentes cuyos registros se deduplican contra el resto del dataset.
+FUENTES_DEDUPLICADAS = ("andalucia", "canarias", "baleares")
 
 
 def construir_cobertura(estaciones):
@@ -1530,8 +1572,14 @@ def recolectar_desde_manifiesto(origen):
         ("extremadura", recolectar_estaciones_extremadura),
         ("galicia", recolectar_estaciones_galicia),
         ("rioja", recolectar_estaciones_rioja),
+        ("andalucia", recolectar_estaciones_andalucia),
+        ("canarias", recolectar_estaciones_canarias),
+        ("baleares", recolectar_estaciones_baleares),
     ):
-        estaciones += recolectar(camino(nombre), capturado_en=capturado)
+        nuevas = recolectar(camino(nombre), capturado_en=capturado)
+        if nombre in FUENTES_DEDUPLICADAS:
+            nuevas = deduplicar_estaciones(nuevas, existentes=estaciones)
+        estaciones += nuevas
     ids = [estacion["id"] for estacion in estaciones]
     if len(set(ids)) != len(ids):
         raise EstacionInvalidaError("Identificador duplicado entre fuentes")

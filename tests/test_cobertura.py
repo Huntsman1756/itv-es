@@ -69,7 +69,7 @@ def test_informe_del_dataset_publicado_sin_red():
     cobertura = json.loads((DIRECTORIO_DATOS / "cobertura.json").read_text(encoding="utf-8"))
     informe = informe_cobertura_provincias(estaciones, cobertura)
     assert informe["huecos_en_comunidades_incluidas"] == []
-    assert "Almería" in informe["huecos"]
+    assert "Asturias" in informe["huecos"] and "Almería" not in informe["huecos"]
     assert sum(informe["estaciones_por_provincia"].values()) <= len(estaciones)
     assert validar_ficheros(DIRECTORIO_DATOS)["informe_cobertura"] == informe
 

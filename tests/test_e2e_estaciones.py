@@ -6,7 +6,7 @@ from pathlib import Path
 from itv_es.cli import main
 
 MANIFIESTO = Path(__file__).parent / "fixtures" / "fuentes.json"
-REGISTROS_ESPERADOS = 81
+REGISTROS_ESPERADOS = 92
 
 
 def _regenerar(salida, capsys):
@@ -32,16 +32,16 @@ def test_recoleccion_hasta_dataset_publicado(tmp_path, capsys):
     assert registros["es-ga-itv-ferrol"]["provincia"] == "A Coruña"
     assert registros["es-ri-2602"]["municipio"] == "Santo Domingo de la Calzada"
     assert registros["es-md-2814"]["provincia"] == "Madrid"
-    # Solo la fuente gallega publica una URL de cita directa por estación.
+    # Solo las fuentes gallega y canaria publican una URL de cita directa por estación.
     for registro in registros.values():
-        if registro["comunidad_autonoma"] == "Galicia":
+        if registro["comunidad_autonoma"] in ("Galicia", "Canarias"):
             assert registro["url_cita"].startswith("https://")
         else:
             assert registro["url_cita"] is None
 
     cobertura = json.loads((primera / "cobertura.json").read_text(encoding="utf-8"))
     por_id = {entrada["id"]: entrada for entrada in cobertura}
-    assert por_id["es-an"]["incluida"] is False and por_id["es-an"]["motivo"]
+    assert por_id["es-an"]["incluida"] is True and por_id["es-an"]["registros"] == 8
     assert por_id["es-as"]["incluida"] is False and por_id["es-as"]["motivo"]
     assert por_id["es-ga"]["incluida"] is True and por_id["es-ga"]["registros"] == 26
     assert por_id["es-ct"]["incluida"] is True and por_id["es-ct"]["registros"] == 8
@@ -115,9 +115,10 @@ def test_comunidad_excluida_e_incluida_de_extremo_a_extremo(capsys):
 def test_datos_validar_sobre_el_dataset_publicado(capsys):
     assert main(["datos", "validar"]) == 0
     resumen = json.loads(capsys.readouterr().out)
-    assert resumen["ok"] is True and resumen["registros"] == 369
+    assert resumen["ok"] is True and resumen["registros"] == 380
     assert "Comunitat Valenciana" in resumen["comunidades_incluidas"]
-    assert "Andalucía" in resumen["comunidades_ausentes"]
+    assert "Andalucía" in resumen["comunidades_incluidas"]
+    assert "Asturias" in resumen["comunidades_ausentes"]
 
 
 def test_datos_validar_falla_con_dataset_invalido(tmp_path, capsys):
@@ -155,8 +156,8 @@ def test_regenerar_geocodifica_estaciones_sin_coordenadas(tmp_path, monkeypatch,
     resumen = json.loads(capsys.readouterr().out)
     assert resumen["geocodificacion"]["geocodificadas"] == ["es-cm-4501"]
     assert resumen["geocodificacion"]["fuente"] == "CartoCiudad"
-    # El fixture tiene 39 estaciones sin coordenadas: por las demás no se pregunta.
-    assert len(peticiones) == 39
+    # El fixture tiene 41 estaciones sin coordenadas: por las demás no se pregunta.
+    assert len(peticiones) == 41
     sin_resolver = resumen["geocodificacion"]["sin_resolver"]
     assert sin_resolver and "es-cm-4501" not in sin_resolver
     assert all("CartoCiudad" in motivo for motivo in sin_resolver.values())
