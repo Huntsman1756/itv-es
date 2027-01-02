@@ -1439,7 +1439,9 @@ COMUNIDADES = {
     "es-as": ("Asturias", None, _SIN_LISTADO_AUTONOMICO),
     "es-cb": ("Cantabria", None,
               "Portal oficial con licencia CC BY 3.0 ES, pero sin listado de estaciones publicado"),
-    "es-ce": ("Ceuta", None, _SIN_LISTADO_LOCAL),
+    "es-ce": ("Ceuta",
+              ("Operador oficial (Itevelesa); "
+               "sin condiciones de reutilización declaradas"), _SIN_LISTADO_LOCAL),
     "es-cl": ("Castilla y León", "CC BY 4.0", None),
     "es-cm": ("Castilla-La Mancha", "CC BY-SA 3.0 ES", None),
     "es-cn": ("Canarias",
@@ -1459,17 +1461,22 @@ COMUNIDADES = {
                "sin condiciones de reutilización declaradas"),
               ("Sin listado oficial reutilizable localizado "
                "(el portal de datos abiertos no responde)")),
-    "es-mc": ("Región de Murcia", None, _SIN_LISTADO),
+    "es-mc": ("Región de Murcia",
+              ("Página oficial de la CARM (MUI); "
+               "sin condiciones de reutilización declaradas"), _SIN_LISTADO),
     "es-md": ("Comunidad de Madrid", "Aviso legal de la Comunidad de Madrid", None),
-    "es-ml": ("Melilla", None, _SIN_LISTADO_LOCAL),
+    "es-ml": ("Melilla",
+              ("Operador oficial (Ivesur); "
+               "sin condiciones de reutilización declaradas"), _SIN_LISTADO_LOCAL),
     "es-vc": ("Comunitat Valenciana", "CC BY", None),
 }
 # Fuentes que el manifiesto debe declarar y que el recolector llama siempre.
 FUENTES_MANIFIESTO = ("cataluna", "castilla_leon", "castilla_la_mancha", "madrid", "aragon",
                       "valencia", "extremadura", "galicia", "rioja",
-                      "andalucia", "canarias", "baleares")
+                      "andalucia", "canarias", "baleares",
+                      "murcia", "ceuta", "melilla")
 # Fuentes cuyos registros se deduplican contra el resto del dataset.
-FUENTES_DEDUPLICADAS = ("andalucia", "canarias", "baleares")
+FUENTES_DEDUPLICADAS = ("andalucia", "canarias", "baleares", "murcia", "ceuta", "melilla")
 
 
 def construir_cobertura(estaciones):
@@ -1575,6 +1582,9 @@ def recolectar_desde_manifiesto(origen):
         ("andalucia", recolectar_estaciones_andalucia),
         ("canarias", recolectar_estaciones_canarias),
         ("baleares", recolectar_estaciones_baleares),
+        ("murcia", recolectar_estaciones_murcia),
+        ("ceuta", recolectar_estaciones_ceuta),
+        ("melilla", recolectar_estaciones_melilla),
     ):
         nuevas = recolectar(camino(nombre), capturado_en=capturado)
         if nombre in FUENTES_DEDUPLICADAS:

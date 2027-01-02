@@ -12,6 +12,9 @@
     "rioja": "itv_rioja/estaciones.geojson",
     "andalucia": "itv_andalucia/estaciones.html",
     "canarias": "itv_canarias/estaciones.json",
-    "baleares": "itv_baleares/estaciones.html"
+    "baleares": "itv_baleares/estaciones.html",
+    "murcia": "itv_murcia/estaciones.html",
+    "ceuta": "itv_ceuta/estaciones.html",
+    "melilla": "itv_melilla/estaciones.html"
   }
 }
